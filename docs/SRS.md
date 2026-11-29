@@ -1,8 +1,8 @@
 # Software Requirements Specification (SRS)
 
 **Product:** Ojbaha (اوج‌بها) — online auction platform  
-**Version:** 1.2  
-**Date:** 2026-11-24  
+**Version:** 1.3  
+**Date:** 2026-11-29  
 **Status:** Proposed. Product decisions in §13 need confirmation. Requirements marked *Done-UI* exist in the frontend only (simulated, ADR-0003); *Planned* ones do not exist yet.
 
 ## Document history
@@ -11,6 +11,7 @@
 | 1.0 | 2026-11-21 | Requirements baseline written from the existing frontend and the product plan. |
 | 1.1 | 2026-11-24 | Statuses synchronized after F-009, F-010, F-024. Added §14 (backend requirements) and §15 (implementation status). §13 now lists a recommended default for each open decision so backend work can start. |
 | 1.2 | 2026-11-24 | Instructor feedback added (§16): content moderation, post-auction settlement with payment/penalty/re-opening, retention, multi-auction landing preview, tree browsing, dynamic categories, Vercel deployment. Decisions 1, 3, 6, 10 changed; decisions 12–18 added. |
+| 1.3 | 2026-11-29 | Decisions recorded (§17): PostgreSQL only; monetary penalty; rule-based moderation with optional AI adapter; hosting fallback. BR-016, FR-ST-007, BE-STL-005 revised; FR-BY-006, FR-ST-009, FR-ST-010, BE-STL-007 added. |
 
 ## 1. Introduction
 
@@ -111,6 +112,7 @@ Status values: **Done-UI** (frontend, simulated) · **Planned**.
 | FR-BY-003 | *My bids* shall show each auction with status leading / outbid / won / lost and tabs. | Done-UI |
 | FR-BY-004 | A buyer shall favorite and unfavorite auctions and see them on one page. | Done-UI |
 | FR-BY-005 | Visitors shall be asked to log in when they try to bid or favorite. | Done-UI |
+| FR-BY-006 | The bid confirmation step shall state the payment deadline and the fine rule that apply if the user wins and does not pay; the terms accepted at sign-up shall describe the same rule. | F-029, F-030 |
 
 ### 5.4 Seller
 | ID | Requirement | Status |
@@ -175,8 +177,10 @@ Status values: **Done-UI** (frontend, simulated) · **Planned**.
 | FR-ST-004 | After confirmed payment, the seller shall see the shipping address and be allowed to ship; the seller marks the item as shipped. | F-029 |
 | FR-ST-005 | The buyer confirms receipt, or the order completes automatically after a configured number of days. | F-029 |
 | FR-ST-006 | If the deadline passes without payment, the system shall record a penalty for the winner, void that winner's bids on the auction, and re-open the auction (BR-016). | F-030 |
-| FR-ST-007 | Penalties shall be visible to the user, escalate with repetition, and restrict bidding for a period (BR-016). | F-030 |
+| FR-ST-007 | A penalty shall be a monetary fine with an amount, a reason, a status (`unpaid`, `paid`, `waived`), and shall be visible to the user; while a fine is unpaid the user cannot place bids (BR-016). | F-030 |
 | FR-ST-008 | Re-opened auctions shall notify previous bidders and show the round number. | F-030 |
+| FR-ST-009 | The user shall be able to pay a fine through the same payment adapter; paying lifts the bidding block immediately. | F-030 |
+| FR-ST-010 | An administrator shall be able to waive a fine with a reason; the action is audited. | F-030, F-019 |
 
 ### 5.11 Retention *(Planned)*
 | ID | Requirement | Task |
@@ -209,7 +213,7 @@ Status values: **Done-UI** (frontend, simulated) · **Planned**.
 - **BR-013** A rejected auction can be edited and resubmitted; the reason is shown to the seller.
 - **BR-014** When an auction ends with at least one valid bid it becomes `awaiting_payment`; the winner has a deadline (default 48 hours) to provide an address and pay.
 - **BR-015** The seller sees the address and may ship only after payment is confirmed.
-- **BR-016** If the deadline passes: the winner receives a penalty (first: warning and 7-day bidding suspension; second: 30 days; third: administrator review), that winner's bids on the auction are marked `void`, and the auction is re-opened as a new round (default 24 hours) with the defaulter barred from it. The current price becomes the highest remaining valid bid, or the start price. An auction is re-opened at most twice, then closed unsold.
+- **BR-016** If the winner's deadline passes: the winner receives a **monetary fine** (first default: 10% of the winning amount, second: 20%, third: the account is suspended pending administrator review; each fine is limited by a configured minimum and maximum, defaults 100,000 and 10,000,000 Toman). The fine must be paid through the payment gateway adapter before the user can bid again. The winner's bids on the auction are marked `void`, and the auction is re-opened as a new round (default 24 hours) with the defaulter barred from it. The current price becomes the highest remaining valid bid, or the start price. An auction is re-opened at most twice, then closed unsold. An administrator can waive a fine with a recorded reason.
 - **BR-017** Users cannot edit or withdraw bids. The system may mark a bid `void` on default; the record is kept.
 - **BR-018** Completed auctions are removed from public lists a configured number of days after payment (default 3) and their personal data is purged; a minimal audit record remains.
 - **BR-019** Categories form a tree; an auction belongs to exactly one leaf category.
@@ -295,14 +299,15 @@ Work does not have to wait for these answers. The **recommended default** is wha
 | 8 | Is e-mail verification mandatory? | No in the first release. | F-012 |
 | 9 | Can an auction be scheduled to start in the future? | No. It goes live when approved. | F-015, F-028 |
 | 10 | Where are images stored? **Changed.** | Object storage behind a storage adapter (the hosting target has no persistent disk, ADR-0014). | F-015, F-032 |
-| 11 | Which backend stack and database? | Node.js + TypeScript + Express + Kysely; **PostgreSQL only** (proposed amendment of ADR-0006). | F-011 |
+| 11 | Which backend stack and database? **Decided 2026-11-29.** | Node.js + TypeScript + Express + Kysely; **PostgreSQL only** (ADR-0006 amendment accepted). | F-011 |
 | 12 | Payment deadline for a winner? | 48 hours, configurable. | F-029 |
-| 13 | What is the penalty? | Escalating warnings and bidding suspension (BR-016). A monetary fine needs a wallet or deposit and is deferred. | F-030 |
+| 13 | What is the penalty? **Decided 2026-11-29: monetary.** | Fine of 10% / 20% of the winning amount, third default suspends the account; minimum 100,000 and maximum 10,000,000 Toman; the fine must be paid before bidding again; the rule is shown before every bid is confirmed (BR-016, ADR-0010). | F-030 |
 | 14 | How is a defaulted auction re-run? | New round of 24 hours, defaulter barred, defaulter's bids voided, at most two re-openings (BR-016). | F-030 |
-| 15 | What does the "simple AI" check mean? | A rule-based classifier (prohibited-item keyword lists, Persian and English) behind an adapter, plus an optional external AI model adapter if API access, cost, and privacy allow; text only (ADR-0012). | F-028 |
+| 15 | What does the "simple AI" check mean? **Decided 2026-11-29.** | A rule-based classifier (prohibited-item lists, Persian and English) behind an adapter, plus an optional external AI-model adapter if API access, cost, and privacy allow; text only (ADR-0012). | F-028 |
 | 16 | What is deleted after completion? **Changed.** | Hide from public lists 3 days after payment and purge the address; keep a minimal audit record (BR-018). | F-031 |
 | 17 | Category depth and assignment? | Up to four levels; an auction belongs to one leaf (ADR-0013). | F-026, F-027 |
-| 18 | Where is it hosted? | Vercel (requested). Verify reachability from Iran first; the code stays portable to any Node host (ADR-0014). | F-032 |
+| 18 | Where is it hosted? | Vercel (requested). If it does not open from the developer's network, deploy from a teammate's computer and account. The people who will view the demo (instructor) must also be able to open the site, so test from their likely network (ADR-0014). The code stays portable to any Node host. | F-032 |
+| 19 | Who receives a fine? | The platform. Compensating sellers is out of scope. | F-030 |
 
 ## 14. Backend requirements (derived)
 
@@ -408,8 +413,9 @@ Server-side requirements that make the planned functional requirements real. IDs
 | BE-STL-002 | Payment shall be initiated and verified through the gateway adapter; verification shall be idempotent; no card data is stored. | F-029 |
 | BE-STL-003 | The shipping address shall be visible only to the winner, the seller after payment, and administrators. | F-029 |
 | BE-STL-004 | Overdue settlements shall be processed by an idempotent job: penalty, void bids, re-open (BR-016). | F-030 |
-| BE-STL-005 | Penalties shall be stored per user with kind, auction, and expiry; the bid endpoint shall reject users under suspension (`BIDDING_SUSPENDED`). | F-030 |
+| BE-STL-005 | Fines shall be stored per user with auction, amount, status, reason, and times; the bid endpoint shall reject users with an unpaid fine (`FINE_UNPAID`) or a suspended account (`ACCOUNT_SUSPENDED`). | F-030 |
 | BE-STL-006 | A re-opened auction shall keep its history and increment its round. | F-030 |
+| BE-STL-007 | Fine amounts shall be computed from settings (rate by default number, minimum, maximum) and be unchangeable after creation except through an audited waiver. | F-030 |
 
 ### 14.13 Categories
 | ID | Requirement | Task |
@@ -463,3 +469,12 @@ The next work is the backend (F-011 onward). The frontend stays on its simulatio
 | 2026-11-24 | Auctions will be many; show them as a tree. | Category tree browsing and grouped tree view (FR-DS-008, FR-CT). | F-026, F-027 |
 | 2026-11-24 | Categories must be more numerous and dynamic. | Tree-structured, administrator-managed categories (FR-CT). | F-026, F-027 |
 | 2026-11-24 | Deploy on Vercel. | Deployment target with serverless constraints (ADR-0014). | F-032 |
+
+## 17. Decision log
+
+| Date | Decision | By | Recorded in |
+|---|---|---|---|
+| 2026-11-29 | Database: PostgreSQL only (the owner left the choice to the recommendation; SQLite is allowed but not chosen). | Project owner | ADR-0006 |
+| 2026-11-29 | Penalty for an unpaid win is monetary. | Project owner | ADR-0010, BR-016 |
+| 2026-11-29 | "Simple AI" = rule-based classifier with an optional AI adapter. | Project owner | ADR-0012 |
+| 2026-11-29 | If Vercel is unreachable locally, a teammate deploys. | Project owner | ADR-0014 |

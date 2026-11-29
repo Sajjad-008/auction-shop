@@ -23,3 +23,4 @@ The winner must pay before the seller may ship. A real payment provider needs a 
 - The demo shows the full flow without real money; the label prevents misleading users.
 - Switching to a real gateway changes one adapter and its configuration.
 - Refunds, disputes, and payouts to sellers are out of scope for this release.
+- The same adapter is used to pay penalty fines (ADR-0010), so one verification flow covers both purchases and fines.
