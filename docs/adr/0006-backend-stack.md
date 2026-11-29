@@ -1,6 +1,6 @@
 # ADR-0006: Backend technology stack
 
-- **Status:** Proposed — recommended choice below; accept after the instructor (and the backend teammate, if any) confirm
+- **Status:** Accepted (2026-11-29), including the PostgreSQL-only amendment below
 - **Date:** 2026-11-24 (first written 2026-11-21)
 - **Documentation mode:** Prospective
 - **Decision owners:** Project owner, backend developer
@@ -41,4 +41,4 @@ New facts since the decision above: the development machine runs Node.js 24, the
 
 **Cost:** every developer needs a local PostgreSQL; this departs from the course baseline of "SQLite for development", so the instructor should be informed. In-memory fast tests for pure logic remain possible without any database.
 
-Status of this amendment: **Proposed**. Until it is accepted, F-011 is blocked.
+Status of this amendment: **Accepted on 2026-11-29.** The project owner left the choice to the recommendation. The instructor should still be told that this departs from the course baseline of "SQLite for development". F-011 is unblocked.
