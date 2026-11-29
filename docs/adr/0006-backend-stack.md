@@ -29,3 +29,16 @@ The frontend is React + TypeScript. The instructor's example used Vue + FastAPI 
 - `better-sqlite3` is a native module. If it cannot be installed on a developer's Node version or machine, the fallback is to use the local PostgreSQL service in development too; this ADR would then be amended (the code already selects the driver by configuration).
 - If the instructor or teammate chooses another stack, this ADR is superseded and `AGENTS.md` §6 is updated.
 - `docs/backend-tasks.md` (written earlier) said SQLite only; it is superseded by this ADR, the SRS (§14), and the Task-List.
+
+## Proposed amendment (2026-11-24): PostgreSQL only
+New facts since the decision above: the development machine runs Node.js 24, the instructor asked for deployment on Vercel (ADR-0014), and the project now has payments and penalties (ADR-0010, ADR-0011).
+
+- A serverless host has no persistent local disk, so a SQLite file cannot be the production database; a hosted PostgreSQL is needed anyway.
+- Bid correctness and settlement correctness are proven only on PostgreSQL (ADR-0007); keeping SQLite adds a second dialect to test.
+- `better-sqlite3` is a native module; whether a prebuilt binary exists for Node 24 on Windows has not been verified, so installation could fail.
+
+**Proposed:** use PostgreSQL for development, tests, and production; drop `better-sqlite3` and the `DB_DRIVER` switch. Developers install PostgreSQL locally as a service (no Docker). Tests use a separate database that is reset between runs.
+
+**Cost:** every developer needs a local PostgreSQL; this departs from the course baseline of "SQLite for development", so the instructor should be informed. In-memory fast tests for pure logic remain possible without any database.
+
+Status of this amendment: **Proposed**. Until it is accepted, F-011 is blocked.

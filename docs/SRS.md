@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **Product:** Ojbaha (اوج‌بها) — online auction platform  
-**Version:** 1.1  
+**Version:** 1.2  
 **Date:** 2026-11-24  
 **Status:** Proposed. Product decisions in §13 need confirmation. Requirements marked *Done-UI* exist in the frontend only (simulated, ADR-0003); *Planned* ones do not exist yet.
 
@@ -10,6 +10,7 @@
 |---|---|---|
 | 1.0 | 2026-11-21 | Requirements baseline written from the existing frontend and the product plan. |
 | 1.1 | 2026-11-24 | Statuses synchronized after F-009, F-010, F-024. Added §14 (backend requirements) and §15 (implementation status). §13 now lists a recommended default for each open decision so backend work can start. |
+| 1.2 | 2026-11-24 | Instructor feedback added (§16): content moderation, post-auction settlement with payment/penalty/re-opening, retention, multi-auction landing preview, tree browsing, dynamic categories, Vercel deployment. Decisions 1, 3, 6, 10 changed; decisions 12–18 added. |
 
 ## 1. Introduction
 
@@ -20,7 +21,7 @@ Define roles, journeys, functional and non-functional requirements, and rules so
 Let buyers take part in transparent, time-limited auctions, let sellers publish and monitor auctions, and let administrators operate and govern the platform.
 
 ### 1.3 Scope
-A web application: React SPA + REST API + relational database. Persian, RTL, light/dark themes. Payments and shipping are out of scope (§11).
+A web application: React SPA + REST API + relational database. Persian, RTL, light/dark themes. Payments (through a gateway adapter) and shipping authorization are in scope from v1.2; carrier integration is out of scope (§11).
 
 ### 1.4 Terms
 - **Auction:** an item offered with a start price, bid step, and end time.
@@ -49,7 +50,7 @@ Wants to keep the platform safe: manage users, remove abusive auctions, answer t
 - Frontend: React + TypeScript. Backend and database stack: ADR-0006 (proposed).
 - SQLite for development/tests, PostgreSQL for production and concurrency tests. No Docker, no Redis.
 - Every feature follows `AGENTS.md` (SPEC → PLAN → ADR check → TDD).
-- This is a course project; payments, real e-mail delivery, and legal compliance are not claimed.
+- This is a course project; real e-mail delivery and legal compliance are not claimed; payment starts with a simulated gateway unless a real one is approved.
 
 ## 4. User journeys
 
@@ -99,6 +100,8 @@ Status values: **Done-UI** (frontend, simulated) · **Planned**.
 | FR-DS-004 | Search shall match title and description (multi-word, Persian letter normalization) and may be limited to one category. | Done-UI |
 | FR-DS-005 | The detail page shall show image, description, current price, bid count, live countdown (red in the last 5 minutes), price-history chart, and masked bid history. | Done-UI |
 | FR-DS-006 | Unknown URLs shall show a 404 page with navigation options (home, auctions, own panel, back). | Done-UI (F-010) |
+| FR-DS-007 | The landing page shall show several auctions side by side in different states (competing, ending soon, ended) with a status legend, so a visitor understands the states before signing up. | Planned (F-025) |
+| FR-DS-008 | The auction list shall offer a tree view: categories as an expandable tree and auctions grouped under their category path. | Planned (F-026) |
 
 ### 5.3 Buyer
 | ID | Requirement | Status |
@@ -152,6 +155,44 @@ Status values: **Done-UI** (frontend, simulated) · **Planned**.
 | FR-UX-003 | Interactive elements shall show hover, active, focus, and disabled states and a pointer cursor. | Done-UI |
 | FR-UX-004 | Decorative animation shall respect `prefers-reduced-motion`. | Done-UI |
 
+### 5.9 Content moderation *(Planned)*
+| ID | Requirement | Task |
+|---|---|---|
+| FR-MD-001 | A new auction shall start as `pending_review` and be visible only to its seller and administrators. | F-028 |
+| FR-MD-002 | An automated check shall evaluate title, description (and later images) against the prohibited-items policy and return `approved`, `rejected` with a reason, or `needs_review`. | F-028 |
+| FR-MD-003 | `approved` auctions shall be published automatically; the countdown starts at publication. | F-028 |
+| FR-MD-004 | `rejected` auctions shall show the reason to the seller, who may edit and resubmit. | F-028 |
+| FR-MD-005 | `needs_review` auctions shall appear in an administrator review queue; the administrator approves or rejects with a reason. | F-028, F-019 |
+| FR-MD-006 | Every automated and manual decision shall be recorded (who or what, outcome, reason, time) and be overridable by an administrator. | F-028 |
+| FR-MD-007 | Administrators shall manage the prohibited-items policy (keyword lists and categories of prohibition). | F-028, F-019 |
+
+### 5.10 Settlement after the auction *(Planned)*
+| ID | Requirement | Task |
+|---|---|---|
+| FR-ST-001 | When an auction ends with at least one valid bid, the winner shall receive a notification and a settlement page asking for a shipping address and payment. | F-029 |
+| FR-ST-002 | The winner shall have a fixed deadline (default 48 hours) shown as a countdown. | F-029 |
+| FR-ST-003 | Payment shall go through a gateway adapter; the first implementation is a simulated gateway with a fake payment page. | F-029 |
+| FR-ST-004 | After confirmed payment, the seller shall see the shipping address and be allowed to ship; the seller marks the item as shipped. | F-029 |
+| FR-ST-005 | The buyer confirms receipt, or the order completes automatically after a configured number of days. | F-029 |
+| FR-ST-006 | If the deadline passes without payment, the system shall record a penalty for the winner, void that winner's bids on the auction, and re-open the auction (BR-016). | F-030 |
+| FR-ST-007 | Penalties shall be visible to the user, escalate with repetition, and restrict bidding for a period (BR-016). | F-030 |
+| FR-ST-008 | Re-opened auctions shall notify previous bidders and show the round number. | F-030 |
+
+### 5.11 Retention *(Planned)*
+| ID | Requirement | Task |
+|---|---|---|
+| FR-RT-001 | Completed auctions shall disappear from public lists a configured number of days after payment (default 3; 2–3 days requested). | F-031 |
+| FR-RT-002 | Personal data of the settlement (address) shall be purged at that time unless a dispute is open. | F-031 |
+| FR-RT-003 | A minimal record (identifiers, amounts, timestamps, outcome) shall be kept for audit. | F-031 |
+
+### 5.12 Categories *(Planned)*
+| ID | Requirement | Task |
+|---|---|---|
+| FR-CT-001 | Categories shall form a tree (up to four levels); an auction belongs to one leaf category. | F-026, F-027 |
+| FR-CT-002 | Browsing a category shall include auctions of all its descendants; counts shall include descendants. | F-026 |
+| FR-CT-003 | Administrators shall create, rename, reorder, move, deactivate, and delete categories; a category with auctions cannot be deleted. | F-027 |
+| FR-CT-004 | The frontend shall load categories from the API instead of a fixed list. | F-027 |
+
 ## 6. Business rules
 - **BR-001** Money is integer Toman.
 - **BR-002** Minimum next bid = highest bid + step, or the start price when there is no bid.
@@ -163,6 +204,25 @@ Status values: **Done-UI** (frontend, simulated) · **Planned**.
 - **BR-008** An auction with at least one bid cannot be deleted by its seller.
 - **BR-009** Start price ≥ 100,000; 10,000 ≤ step ≤ start price (initial limits; configurable by admin).
 - **BR-010** Public bid history masks bidder names.
+- **BR-011** A new auction is `pending_review`; only its seller and administrators can see it until it is approved.
+- **BR-012** The automated check returns `approved`, `rejected` (with reason), or `needs_review`. Uncertain results always go to a human. `end_at` is computed when the auction is published, not when it is submitted.
+- **BR-013** A rejected auction can be edited and resubmitted; the reason is shown to the seller.
+- **BR-014** When an auction ends with at least one valid bid it becomes `awaiting_payment`; the winner has a deadline (default 48 hours) to provide an address and pay.
+- **BR-015** The seller sees the address and may ship only after payment is confirmed.
+- **BR-016** If the deadline passes: the winner receives a penalty (first: warning and 7-day bidding suspension; second: 30 days; third: administrator review), that winner's bids on the auction are marked `void`, and the auction is re-opened as a new round (default 24 hours) with the defaulter barred from it. The current price becomes the highest remaining valid bid, or the start price. An auction is re-opened at most twice, then closed unsold.
+- **BR-017** Users cannot edit or withdraw bids. The system may mark a bid `void` on default; the record is kept.
+- **BR-018** Completed auctions are removed from public lists a configured number of days after payment (default 3) and their personal data is purged; a minimal audit record remains.
+- **BR-019** Categories form a tree; an auction belongs to exactly one leaf category.
+- **BR-020** Prohibited items (for example weapons, drugs, sexual or violent content) are defined by an administrator-managed policy.
+
+### 6.1 Auction lifecycle (v1.2)
+```
+PENDING_REVIEW ──approved──► RUNNING ──end_at, ≥1 valid bid──► AWAITING_PAYMENT ──paid──► PAID ──shipped──► SHIPPED ──confirmed/auto──► COMPLETED ──retention──► HIDDEN
+      │                         │  ▲                                  │
+      └─rejected─► REJECTED     │  └──── re-open (round + 1) ◄──── deadline missed (penalty, void bids)
+                                └─end_at, no bids─► ENDED_UNSOLD
+```
+Time-driven transitions are idempotent and are evaluated from the server clock, both lazily when data is read and by a periodic job (ADR-0010, ADR-0014).
 
 ## 7. Data requirements
 Entities: `User` (role), `Auction`, `Bid`, `Favorite`, `Notification`, `Ticket`, `TicketMessage`, `TicketImage`, `AuditLog`, `IdempotencyKey`, `PlatformSetting`. The frontend types in `client/src/types.ts` are the starting point of the API contract. Retention and deletion of personal data must be defined before production.
@@ -193,9 +253,12 @@ Targets below are goals to validate, not measured results.
 4. Closing an auction runs once and notifies the winner once.
 5. Tickets are answered by an administrator.
 6. All P0 tasks are Done and the frontend uses no simulated data.
+7. A new auction is checked automatically; clean ones are published, violating ones are rejected with a reason, uncertain ones wait for an administrator.
+8. A winner who provides an address and pays (simulated gateway) unlocks shipping for the seller; a winner who does not is penalized and the auction runs again.
+9. The system is reachable at a public URL (F-032).
 
 ## 11. Out of scope for the first release (unless approved)
-Payments and escrow, shipping, reserve price and "buy it now", Dutch/sealed-bid auctions, multi-currency, native mobile apps, automatic bidding agents.
+Wallets, deposits and escrow, carrier integrations, reserve price and "buy it now", Dutch/sealed-bid auctions, multi-currency, native mobile apps, automatic bidding agents, AI moderation of images, e-mail/SMS delivery.
 
 ## 12. Traceability
 | Requirement group | Tasks |
@@ -208,25 +271,38 @@ Payments and escrow, shipping, reserve price and "buy it now", Dutch/sealed-bid 
 | FR-SP | F-007, F-018 |
 | FR-NT | F-006, F-017 |
 | FR-UX | F-001 |
+| FR-MD | F-028, F-019 |
+| FR-ST | F-029, F-030 |
+| FR-RT | F-031 |
+| FR-CT | F-026, F-027 |
+| FR-DS-007 / 008 | F-025 / F-026 |
+| Deployment | F-032 |
 | NFR | F-009, F-022 |
 
 ## 13. Product decisions requiring confirmation
 
-Work does not have to wait for these answers. The **recommended default** is what the team builds unless the instructor or product owner decides otherwise. Changing a default later costs the task named in the last column.
+Work does not have to wait for these answers. The **recommended default** is what the team builds unless the instructor or product owner decides otherwise. "Changed" marks decisions that differ from SRS v1.1 because of instructor feedback (§16).
 
 | # | Decision | Recommended default | Affects |
 |---|---|---|---|
-| 1 | Is payment part of the first release? | No. The platform shows the outcome only; no money moves (F-023 stays Deferred). | F-014, F-023 |
-| 2 | Auto-extension ("anti-sniping") near the end? | No. The end time is fixed. Revisit after the bidding core is stable. | F-014 |
-| 3 | Must an administrator approve a seller or an auction before publishing? | No. Administrators can remove an auction afterwards (FR-AD-002). | F-015, F-019 |
-| 4 | May one account be both buyer and seller? | No (ADR-0004). A person uses two accounts. | F-012 |
+| 1 | Is payment part of the first release? **Changed: yes.** | Yes, through a gateway adapter. The first implementation is a simulated gateway; a real Iranian gateway is optional and later (ADR-0011). | F-029 |
+| 2 | Auto-extension ("anti-sniping") near the end? | No. The end time is fixed. | F-014 |
+| 3 | Must an auction be approved before publishing? **Changed: yes.** | Yes: automated check, then administrator review for uncertain cases (ADR-0012). | F-028 |
+| 4 | May one account be both buyer and seller? | No (ADR-0004). | F-012 |
 | 5 | Reserve price or "buy it now"? | Not in the first release. | F-014, F-015 |
-| 6 | What happens after an auction ends? | Winner and seller get notifications; arranging delivery and payment happens outside the platform. | F-017 |
+| 6 | What happens after an auction ends? **Changed.** | Winner gives an address and pays within the deadline; the seller ships only after payment; buyer confirms or auto-complete after 7 days (ADR-0010). | F-029 |
 | 7 | Jalali calendar display? | Deferred; relative times are shown. | F-020 |
-| 8 | Is e-mail verification mandatory? | No in the first release; password reset deferred (no mail provider). | F-012 |
-| 9 | Can an auction be scheduled to start in the future? | No. It starts when created. | F-015 |
-| 10 | Where are images stored? | Server local disk behind a storage adapter (object storage can replace it later). | F-015 |
-| 11 | Which backend stack? | Node.js + TypeScript + Express + Kysely (ADR-0006, proposed). | F-011 |
+| 8 | Is e-mail verification mandatory? | No in the first release. | F-012 |
+| 9 | Can an auction be scheduled to start in the future? | No. It goes live when approved. | F-015, F-028 |
+| 10 | Where are images stored? **Changed.** | Object storage behind a storage adapter (the hosting target has no persistent disk, ADR-0014). | F-015, F-032 |
+| 11 | Which backend stack and database? | Node.js + TypeScript + Express + Kysely; **PostgreSQL only** (proposed amendment of ADR-0006). | F-011 |
+| 12 | Payment deadline for a winner? | 48 hours, configurable. | F-029 |
+| 13 | What is the penalty? | Escalating warnings and bidding suspension (BR-016). A monetary fine needs a wallet or deposit and is deferred. | F-030 |
+| 14 | How is a defaulted auction re-run? | New round of 24 hours, defaulter barred, defaulter's bids voided, at most two re-openings (BR-016). | F-030 |
+| 15 | What does the "simple AI" check mean? | A rule-based classifier (prohibited-item keyword lists, Persian and English) behind an adapter, plus an optional external AI model adapter if API access, cost, and privacy allow; text only (ADR-0012). | F-028 |
+| 16 | What is deleted after completion? **Changed.** | Hide from public lists 3 days after payment and purge the address; keep a minimal audit record (BR-018). | F-031 |
+| 17 | Category depth and assignment? | Up to four levels; an auction belongs to one leaf (ADR-0013). | F-026, F-027 |
+| 18 | Where is it hosted? | Vercel (requested). Verify reachability from Iran first; the code stays portable to any Node host (ADR-0014). | F-032 |
 
 ## 14. Backend requirements (derived)
 
@@ -316,6 +392,47 @@ Server-side requirements that make the planned functional requirements real. IDs
 | BE-QA-002 | Concurrency and migration tests shall run on PostgreSQL. | F-014, F-022 |
 | BE-QA-003 | Request and response shapes shall match the shared types or a published schema. | F-020 |
 
+### 14.11 Moderation
+| ID | Requirement | Task |
+|---|---|---|
+| BE-MOD-001 | Auction status shall be stored explicitly (`pending_review`, `rejected`, `running`, …) and public queries shall return only published states. | F-028 |
+| BE-MOD-002 | The moderation service shall expose one interface (`check(auction) → decision`) with a rule-based implementation and an optional external-AI implementation selected by configuration. | F-028 |
+| BE-MOD-003 | Decisions shall be stored with actor (system, provider, or administrator), outcome, reason, and time. | F-028 |
+| BE-MOD-004 | A provider failure or timeout shall result in `needs_review`, never in automatic approval. | F-028 |
+| BE-MOD-005 | The prohibited-items policy shall be data managed by administrators, not code. | F-028, F-019 |
+
+### 14.12 Settlement and penalties
+| ID | Requirement | Task |
+|---|---|---|
+| BE-STL-001 | A settlement record shall be created when an auction ends with a valid bid (auction, round, winner, amount, due time). | F-029 |
+| BE-STL-002 | Payment shall be initiated and verified through the gateway adapter; verification shall be idempotent; no card data is stored. | F-029 |
+| BE-STL-003 | The shipping address shall be visible only to the winner, the seller after payment, and administrators. | F-029 |
+| BE-STL-004 | Overdue settlements shall be processed by an idempotent job: penalty, void bids, re-open (BR-016). | F-030 |
+| BE-STL-005 | Penalties shall be stored per user with kind, auction, and expiry; the bid endpoint shall reject users under suspension (`BIDDING_SUSPENDED`). | F-030 |
+| BE-STL-006 | A re-opened auction shall keep its history and increment its round. | F-030 |
+
+### 14.13 Categories
+| ID | Requirement | Task |
+|---|---|---|
+| BE-CAT-001 | Categories shall be stored as a tree (parent reference and a path) and returned as a tree or a flat list with parent identifiers. | F-027 |
+| BE-CAT-002 | Listing by category shall include descendants; counts shall be computed per node. | F-013, F-027 |
+| BE-CAT-003 | Administrator operations: create, rename, reorder, move, deactivate, delete (blocked when auctions exist). | F-027 |
+
+### 14.14 Retention and scheduled work
+| ID | Requirement | Task |
+|---|---|---|
+| BE-RET-001 | A job shall hide completed auctions after the retention period and purge address data; running it twice shall change nothing. | F-031 |
+| BE-RET-002 | Time-driven transitions shall also be applied lazily when an auction is read, so correctness does not depend on the job's frequency. | F-017, F-029 |
+
+### 14.15 Deployment
+| ID | Requirement | Task |
+|---|---|---|
+| BE-DEP-001 | Request handlers shall be stateless; no reliance on local files or in-process timers. | F-011 |
+| BE-DEP-002 | Scheduled work shall run through authenticated internal endpoints called by an external scheduler. | F-017, F-032 |
+| BE-DEP-003 | Database access shall use a small connection pool suited to short-lived instances. | F-011, F-032 |
+| BE-DEP-004 | The frontend and API should share one origin (the API under `/api`) so cookies are first-party. | F-032 |
+| BE-DEP-005 | All secrets shall come from the hosting platform's environment configuration. | F-032 |
+
 ## 15. Implementation status (2026-11-24)
 
 | Area | Frontend (simulated) | Server | Automated tests |
@@ -329,5 +446,20 @@ Server-side requirements that make the planned functional requirements real. IDs
 | Seller panel | Done-UI | none | none |
 | Administration | placeholder page only | none | guard only |
 | Error pages (404, 403) | Done-UI | not applicable | component tests |
+| Moderation, settlement, penalties, retention | none | none | none |
+| Category tree and dynamic categories | none (fixed list) | none | none |
+| Deployment (Vercel) | none | none | none |
 
 The next work is the backend (F-011 onward). The frontend stays on its simulation layer until F-020.
+
+## 16. Instructor feedback log
+
+| Date | Feedback | Handling | Tasks |
+|---|---|---|---|
+| 2026-11-24 | Add an administrator panel whose job is approving seller-submitted content; a simple AI checks new auctions (for example weapons, inappropriate content) and approves clean ones. | Moderation pipeline with a rule-based check, optional AI adapter, administrator review queue (BR-011–BR-013, BR-020, FR-MD). | F-028, F-019 |
+| 2026-11-24 | After winning, the winner is asked for an address and payment, which unlocks shipping; if not done within a period the winner is penalized and the auction runs again. | Settlement flow, simulated payment gateway, penalties, re-opening (BR-014–BR-017, FR-ST). | F-029, F-030 |
+| 2026-11-24 | Finished auctions are removed 2–3 days after payment. | Hide and purge personal data; keep a minimal audit record (BR-018, FR-RT). | F-031 |
+| 2026-11-24 | The landing page shows several auctions together so users learn the states. | Landing showcase with a status legend (FR-DS-007). | F-025 |
+| 2026-11-24 | Auctions will be many; show them as a tree. | Category tree browsing and grouped tree view (FR-DS-008, FR-CT). | F-026, F-027 |
+| 2026-11-24 | Categories must be more numerous and dynamic. | Tree-structured, administrator-managed categories (FR-CT). | F-026, F-027 |
+| 2026-11-24 | Deploy on Vercel. | Deployment target with serverless constraints (ADR-0014). | F-032 |

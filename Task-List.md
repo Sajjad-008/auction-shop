@@ -57,7 +57,7 @@ All baseline features are documented together in `docs/features/BASELINE-fronten
 |---|---|---:|---|---|---|---|
 | F-009 | Test foundation: Vitest, React Testing Library, jest-dom; characterization tests for `utils/auction`, `utils/validation`, `utils/search` (Playwright is deferred to F-020) | P0 | Done | F-001 | `docs/features/F-009-test-foundation/SPEC.md` | `docs/features/F-009-test-foundation/PLAN.md` |
 | F-010 | Custom 404 page for unknown routes (navigation options only) | P1 | Done | F-001, F-009 | `docs/features/F-010-not-found-page/SPEC.md` | `docs/features/F-010-not-found-page/PLAN.md` |
-| F-011 | Backend foundation: `server/` package, configuration, error envelope, request IDs, health endpoint, database access, migrations (CI is deferred to F-022) | P0 | Review | ADR-0006 | `docs/features/F-011-backend-foundation/SPEC.md` | `docs/features/F-011-backend-foundation/PLAN.md` |
+| F-011 | Backend foundation: `server/` package, configuration, error envelope, request IDs, health endpoint, database access (PostgreSQL), migrations, serverless-compatible app factory (CI is deferred to F-022) | P0 | Blocked (decision: ADR-0006 amendment) | ADR-0006 | `docs/features/F-011-backend-foundation/SPEC.md` (to be updated after the decision) | `…/PLAN.md` |
 | F-012 | Identity and RBAC: registration, login, sessions, password hashing, roles from the server | P0 | Proposed | F-011 | `docs/features/F-012-identity-rbac/SPEC.md` | `…/PLAN.md` |
 | F-013 | Auction catalog API: list, filter, search, detail, bid history (masked names) | P1 | Proposed | F-011 | `docs/features/F-013-catalog-api/SPEC.md` | `…/PLAN.md` |
 | F-014 | Bidding core: transactional bid placement, idempotency, concurrency tests on PostgreSQL | P0 | Proposed | F-012, F-013, ADR-0007 | `docs/features/F-014-bidding-core/SPEC.md` | `…/PLAN.md` |
@@ -71,16 +71,26 @@ All baseline features are documented together in `docs/features/BASELINE-fronten
 | F-022 | Production readiness: security review, backups, PostgreSQL migration validation, runbook | P0 | Proposed | F-011–F-020 | `docs/features/F-022-production-readiness/SPEC.md` | `…/PLAN.md` |
 | F-023 | Payments / escrow | P3 | Deferred | F-014 | — | — |
 | F-024 | Access-denied (403) page, `admin` role in the UI model, and `/admin/*` route guard with a placeholder page | P1 | Done | F-003, F-009 | `docs/features/F-024-access-denied-page/SPEC.md` | `docs/features/F-024-access-denied-page/PLAN.md` |
+| F-025 | Landing page: live auction showcase (several auctions side by side in different states, with a status legend) | P1 | Review | F-002 | `docs/features/F-025-landing-showcase/SPEC.md` | `docs/features/F-025-landing-showcase/PLAN.md` |
+| F-026 | Category tree (frontend, sample hierarchical data): expandable tree in the sidebar, grouped tree view on the auction list, tree-aware category picker for sellers | P1 | Review | F-002 | `docs/features/F-026-category-tree/SPEC.md` | `docs/features/F-026-category-tree/PLAN.md` |
+| F-027 | Dynamic categories: stored tree, administrator management, frontend loads from the API | P1 | Proposed | F-011, F-019, F-026, ADR-0013 | `docs/features/F-027-dynamic-categories/SPEC.md` | `…/PLAN.md` |
+| F-028 | Content moderation: `pending_review` status, rule-based check with pluggable AI adapter, administrator review queue | P1 | Proposed | F-012, F-015, F-019, ADR-0012 | `docs/features/F-028-content-moderation/SPEC.md` | `…/PLAN.md` |
+| F-029 | Post-auction settlement: winner address and payment (simulated gateway), deadline, seller ships only after payment | P0 | Proposed | F-014, F-017, ADR-0010, ADR-0011 | `docs/features/F-029-settlement/SPEC.md` | `…/PLAN.md` |
+| F-030 | Non-payment handling: penalties, void defaulter's bids, re-open the auction | P1 | Proposed | F-029, ADR-0010 | `docs/features/F-030-default-and-reopen/SPEC.md` | `…/PLAN.md` |
+| F-031 | Retention: hide completed auctions after the retention period and purge personal data | P2 | Proposed | F-029 | `docs/features/F-031-retention/SPEC.md` | `…/PLAN.md` |
+| F-032 | Deployment on Vercel: static frontend, API function, hosted PostgreSQL, object storage, external scheduler | P1 | Proposed | F-011, F-020, ADR-0014 | `docs/features/F-032-vercel-deployment/SPEC.md` | `…/PLAN.md` |
 
-SPEC/PLAN folders for F-012–F-022 do not exist yet. Create each one **before** starting that task.
+SPEC/PLAN folders for F-012–F-022 and F-027–F-032 do not exist yet. Create each one **before** starting that task.
 
-## Current sprint
+## Current sprint (week of 2026-11-24)
 
 | Order | Task | Next action |
 |---:|---|---|
-| 1 | ADR-0006 | Confirm the backend stack (recommended: Node.js, TypeScript, Express, Kysely) and mark the ADR Accepted. |
-| 2 | F-011 | Review SPEC/PLAN, then implement with TDD (tests first). |
-| 3 | F-012 | Write SPEC and PLAN while F-011 is being built. |
+| 1 | Decisions | Answer the open questions in `docs/SRS.md` §13 (especially #11 PostgreSQL only, #13 penalty, #15 meaning of "simple AI", #18 hosting). |
+| 2 | ADR-0014 check | Deploy the current frontend to Vercel as a test and open it from an Iranian network. Decide the hosting fallback if it fails. |
+| 3 | F-025 | Review SPEC/PLAN; implement with TDD (no backend needed). |
+| 4 | F-026 | Review SPEC/PLAN; implement with TDD (no backend needed). |
+| 5 | F-011 | Unblock after decision #11; install PostgreSQL locally. |
 
 ## Change log
 
@@ -89,3 +99,4 @@ SPEC/PLAN folders for F-012–F-022 do not exist yet. Create each one **before**
 | 2026-11-21 | Workflow adopted. Baseline frontend registered retroactively (F-001–F-008). Backlog F-009–F-023 created. |
 | 2026-11-22 | F-009 and F-024 specified; F-010 scope simplified; ADR-0009 (frontend test stack) added; ADR-0004 addendum; SRS requirements FR-ID-006/007, FR-AD-006 updated. |
 | 2026-11-24 | F-009, F-010, F-024 marked Done. SRS v1.1 (backend requirements, recommended defaults). F-011 specified. ADR-0006 detailed. |
+| 2026-11-24 | Instructor feedback registered: F-025–F-032 added; F-011 blocked on the ADR-0006 amendment; ADR-0010–0014 proposed; SRS v1.2. |
