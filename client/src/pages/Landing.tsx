@@ -28,6 +28,7 @@ import { formatToman, getCurrentPrice, isEnded } from "../utils/auction";
 import { panelPath } from "../utils/paths";
 import type { Auction, User } from "../types";
 import HeroAnimation from "../components/landing/HeroAnimation";
+import LandingShowcase from "../components/landing/LandingShowcase";
 
 interface Props {
   auctions: Auction[];
@@ -269,7 +270,7 @@ export default function Landing({
             </Link>
           )}
         </section>
-
+        <LandingShowcase auctions={auctions} />
         <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-12">
           <SectionHead
             title="چگونه کار می‌کند؟"

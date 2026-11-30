@@ -5,8 +5,8 @@ import Dropdown from "../components/ui/Dropdown";
 import useAppContext from "../hooks/useAppContext";
 import { getCurrentPrice, isEnded } from "../utils/auction";
 import type { Auction } from "../types";
+import { getAuctionState } from "../utils/auctionState";
 
-const HOUR = 60 * 60 * 1000;
 const MILLION = 1_000_000;
 
 interface FilterDef {
@@ -28,7 +28,7 @@ const filters: FilterDef[] = [
     key: "soon",
     label: "به‌زودی پایان می‌یابد",
     hint: "کمتر از ۲ ساعت مانده",
-    test: (a) => new Date(a.endAt).getTime() - Date.now() < 2 * HOUR,
+    test: (a) => getAuctionState(a) === "ending-soon",
   },
   {
     key: "hot",
