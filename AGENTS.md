@@ -76,7 +76,7 @@ Do not write implementation first and add superficial tests afterwards. Tests as
 - **Security:** authorization boundaries, object-level access, input validation, rate limits.
 - **Concurrency:** simultaneous bids on the same auction. These must run against PostgreSQL.
 
-SQLite is acceptable for fast local tests but cannot prove production concurrency. Do not claim bid-concurrency correctness from SQLite results alone.
+Tests that touch persistence run against PostgreSQL in a separate test database (ADR-0006 amendment). Pure logic is tested without any database. Never claim concurrency correctness without a PostgreSQL concurrency test.
 
 Test tooling (Vitest, React Testing Library, Playwright, backend test runner) is introduced by task **F-009** and confirmed in ADR-0006.
 
@@ -92,7 +92,7 @@ Test tooling (Vitest, React Testing Library, Playwright, backend test runner) is
 
 ## 6. Backend rules
 
-(Stack per ADR-0006: Node.js, TypeScript strict mode, Express. Update this section if the ADR changes.)
+(Stack per ADR-0006: Node.js, TypeScript strict mode, Express, Kysely, PostgreSQL. Update this section if the ADR changes.)
 
 - Routers handle HTTP concerns only: parsing, authentication context, response mapping, status codes.
 - Use cases live in application services; invariants live in domain code.
@@ -156,11 +156,11 @@ Bidding correctness is a critical invariant:
 
 ## 11. Database and migrations
 
-- SQLite: local development and fast tests that do not depend on PostgreSQL behavior.
-- PostgreSQL: production and the authoritative database for concurrency, locking, and migration validation.
-- Use portable SQL types where possible; isolate PostgreSQL-specific features behind migrations/repositories and document them.
-- Migrations are deterministic, reviewed, and reversible where practical. Test them on PostgreSQL.
-- Never use SQLite in production.
+- PostgreSQL is the only database: local development, tests (a separate test database), and production. SQLite is not used (ADR-0006 amendment).
+- Access goes through one module that creates the connection; no other module imports a database driver.
+- Migrations are versioned, "frozen in time" (they never import application code), reviewed, and reversible where practical. Every schema change needs a migration.
+- Use a small connection pool; handlers must not depend on connection state between requests.
+- Never run destructive commands against a shared or production database from tests.
 
 ## 12. External integrations and side effects
 

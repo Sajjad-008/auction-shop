@@ -57,7 +57,7 @@ All baseline features are documented together in `docs/features/BASELINE-fronten
 |---|---|---:|---|---|---|---|
 | F-009 | Test foundation: Vitest, React Testing Library, jest-dom; characterization tests for `utils/auction`, `utils/validation`, `utils/search` (Playwright is deferred to F-020) | P0 | Done | F-001 | `docs/features/F-009-test-foundation/SPEC.md` | `docs/features/F-009-test-foundation/PLAN.md` |
 | F-010 | Custom 404 page for unknown routes (navigation options only) | P1 | Done | F-001, F-009 | `docs/features/F-010-not-found-page/SPEC.md` | `docs/features/F-010-not-found-page/PLAN.md` |
-| F-011 | Backend foundation: `server/` package, configuration, error envelope, request IDs, health endpoint, database access (PostgreSQL only), migrations, serverless-compatible app factory (CI is deferred to F-022) | P0 | Specifying | ADR-0006 (accepted) | `docs/features/F-011-backend-foundation/SPEC.md` (to be rewritten for PostgreSQL only) | `…/PLAN.md` |
+| F-011 | Backend foundation: `server/` package, configuration, error envelope, request IDs, health endpoint, database access (PostgreSQL only), migrations, app factory usable by a serverless host (CI is deferred to F-022) | P0 | In Progress | ADR-0006 (accepted) | `docs/features/F-011-backend-foundation/SPEC.md` | `docs/features/F-011-backend-foundation/PLAN.md` |
 | F-012 | Identity and RBAC: registration, login, sessions, password hashing, roles from the server | P0 | Proposed | F-011 | `docs/features/F-012-identity-rbac/SPEC.md` | `…/PLAN.md` |
 | F-013 | Auction catalog API: list, filter, search, detail, bid history (masked names) | P1 | Proposed | F-011 | `docs/features/F-013-catalog-api/SPEC.md` | `…/PLAN.md` |
 | F-014 | Bidding core: transactional bid placement, idempotency, concurrency tests on PostgreSQL | P0 | Proposed | F-012, F-013, ADR-0007 | `docs/features/F-014-bidding-core/SPEC.md` | `…/PLAN.md` |
@@ -86,11 +86,10 @@ SPEC/PLAN folders for F-012–F-022 and F-027–F-032 do not exist yet. Create e
 
 | Order | Task | Next action |
 |---:|---|---|
-| 1 | F-025 | Implement with TDD (tests first). No backend needed. |
-| 2 | ADR-0014 check | Deploy the current frontend to Vercel (from your computer or a teammate's) and open it from the network the instructor will use. |
-| 3 | PostgreSQL | Install it locally as a service (no Docker). |
-| 4 | F-011 | Rewrite SPEC/PLAN for PostgreSQL only, then implement with TDD. |
-| 5 | F-026 | Review SPEC/PLAN; implement after F-025. |
+| 1 | F-011 | Implement tasks 1–8 with TDD; install PostgreSQL for task 9. |
+| 2 | F-025 | Finish and merge (if not yet merged). |
+| 3 | F-026 | Review SPEC/PLAN; implement after F-011 tasks 1–5. |
+| 4 | Deployment check | Vercel reachability test is postponed to the end (decision 2026-11-29). |
 
 ## Change log
 
@@ -101,3 +100,4 @@ SPEC/PLAN folders for F-012–F-022 and F-027–F-032 do not exist yet. Create e
 | 2026-11-24 | F-009, F-010, F-024 marked Done. SRS v1.1 (backend requirements, recommended defaults). F-011 specified. ADR-0006 detailed. |
 | 2026-11-24 | Instructor feedback registered: F-025–F-032 added; F-011 blocked on the ADR-0006 amendment; ADR-0010–0014 proposed; SRS v1.2. |
 | 2026-11-29 | Decisions recorded (SRS §17): PostgreSQL only; monetary penalty; rule-based moderation with optional AI adapter. F-011 unblocked (Specifying). F-025 In Progress. SRS v1.3. |
+| 2026-11-29 | F-011 SPEC/PLAN rewritten for PostgreSQL only and approved; AGENTS, ARCHITECTURE, ADR-0007, SRS aligned. Vercel check postponed to the end. |

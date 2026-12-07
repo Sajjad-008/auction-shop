@@ -18,7 +18,7 @@ Place a bid in **one transaction** using a conditional update (compare-and-set) 
 5. Require an `Idempotency-Key` header; a repeated key returns the original result without a new bid.
 6. Create notifications only after commit.
 
-On PostgreSQL (READ COMMITTED) a competing update waits for the row lock and re-evaluates the condition against the updated row; on SQLite writes are serialized.
+On PostgreSQL (READ COMMITTED) a competing update waits for the row lock and re-evaluates the condition against the updated row.
 
 ## Alternatives considered
 - `SELECT … FOR UPDATE` then insert: also correct but PostgreSQL-specific and needs more round trips.
@@ -27,7 +27,7 @@ On PostgreSQL (READ COMMITTED) a competing update waits for the row lock and re-
 
 ## Consequences
 - The invariant lives in the database, not in the UI or in handler code.
-- Authoritative proof is a PostgreSQL concurrency test (N parallel requests, exactly one success). SQLite tests cover portable logic only.
+- Authoritative proof is a PostgreSQL concurrency test (N parallel requests, exactly one success). All persistence tests run on PostgreSQL.
 - The server clock is the time authority.
 
 ## References
