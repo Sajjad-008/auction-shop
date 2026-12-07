@@ -19,9 +19,9 @@ Describe the frontend as built, the backend as designed, and the rules that keep
 |---|---|---|
 | Frontend | React, TypeScript (strict), Vite, Tailwind CSS 4, React Router, lucide-react, anime.js (decorative) | same |
 | State | React state in `App.tsx` + `localStorage` (ADR-0003) | API client; server is the source of truth |
-| Backend | none | Node.js, TypeScript, Express (ADR-0006, proposed) |
-| Database | `localStorage` (browser) | SQLite (dev/tests), PostgreSQL (production, concurrency tests) |
-| Migrations | none | versioned migrations for both databases |
+| Backend | none | Node.js, TypeScript, Express, Kysely (ADR-0006) |
+| Database | `localStorage` (browser) | PostgreSQL for development, tests, and production (ADR-0006 amendment) |
+| Migrations | none | versioned migrations run by the project's own `migrate` script |
 | Tests | none yet | Vitest, React Testing Library, Playwright; PostgreSQL concurrency tests |
 
 ## 4. Architectural style
@@ -64,7 +64,7 @@ Express API  /api/v1
    ├─ bidding    (transactional bid placement)
    ├─ favorites, notifications, support, admin
    ├─ scheduler  (auction closing, ending-soon events)
-   └─ db: SQLite (dev) / PostgreSQL (prod)
+   └─ db: PostgreSQL
         └─ uploads on local disk (adapter)
 ```
 
@@ -106,7 +106,7 @@ Proof: a PostgreSQL integration test fires N parallel requests with the same min
 State is derived from `end_at` and removal flags; no stored "ended" flag is needed, but a scheduler job records the closing event once (idempotent) to notify the winner.
 
 ## 11. Database strategy
-SQLite for development and fast tests; PostgreSQL for production and for anything involving concurrency or migrations. Portable types; PostgreSQL-specific features only behind migrations/repositories and documented. Never use SQLite in production.
+PostgreSQL everywhere: local development service, a separate test database, and the hosted production database. SQLite is not used. Pure logic is tested without a database.
 
 ## 12. API design
 - Base path `/api/v1`; JSON; error envelope `{ code, message }` with Persian formal messages.
@@ -128,7 +128,7 @@ See AGENTS.md §10. Highlights: hashed passwords, rate limits, upload validation
 See SRS §9.
 
 ## 17. Deployment view
-Development: Vite dev server + Node server + SQLite file. Production (course demo): one Node process, PostgreSQL service, static frontend build served with an `index.html` fallback. No Docker or Redis.
+Development: Vite dev server + Node server + a local PostgreSQL service. Production: see ADR-0014 (static frontend, API function, hosted PostgreSQL, object storage). No Docker or Redis.
 
 ## 18. Architecture risks
 | Risk | Mitigation |

@@ -49,7 +49,7 @@ Wants to keep the platform safe: manage users, remove abusive auctions, answer t
 
 ## 3. Assumptions and constraints
 - Frontend: React + TypeScript. Backend and database stack: ADR-0006 (proposed).
-- SQLite for development/tests, PostgreSQL for production and concurrency tests. No Docker, no Redis.
+- PostgreSQL for development, tests, and production (ADR-0006 amendment). No Docker, no Redis.
 - Every feature follows `AGENTS.md` (SPEC → PLAN → ADR check → TDD).
 - This is a course project; real e-mail delivery and legal compliance are not claimed; payment starts with a simulated gateway unless a real one is approved.
 
@@ -321,7 +321,7 @@ Server-side requirements that make the planned functional requirements real. IDs
 | BE-SYS-003 | Configuration shall come from environment variables validated at startup; invalid configuration stops the process with a clear message. | F-011 |
 | BE-SYS-004 | Every error shall use one envelope `{ code, message, requestId }`; messages are Persian and formal; unexpected errors shall never leak stack traces. | F-011 |
 | BE-SYS-005 | Every response shall carry a request ID (`X-Request-Id`); logs shall be structured and shall never contain passwords or tokens. | F-011 |
-| BE-SYS-006 | The schema shall change only through versioned migrations that run on SQLite and PostgreSQL; a seed script shall reproduce the frontend sample data. | F-011, F-013 |
+| BE-SYS-006 | The schema shall change only through versioned migrations that run on PostgreSQL; a seed script shall reproduce the frontend sample data. | F-011, F-013 |
 | BE-SYS-007 | CORS shall allow only the configured frontend origin. | F-011 |
 
 ### 14.2 Identity and access
