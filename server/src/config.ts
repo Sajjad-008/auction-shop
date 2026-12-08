@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { process } from "zod/v4/core";
 
 const schema = z.object({
   NODE_ENV: z
@@ -22,7 +21,6 @@ export class ConfigError extends Error {
   }
 }
 
-// فقط نام متغیرها گزارش می‌شود؛ مقدارها هرگز چاپ نمی‌شوند
 const fail = (error: z.ZodError): never => {
   const names = [
     ...new Set(error.issues.map((issue) => String(issue.path[0] ?? "unknown"))),
