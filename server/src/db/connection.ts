@@ -1,7 +1,8 @@
 import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
+import type { Database } from "./types.js";
 
-export interface Database {}
+export type { Database };
 
 export const createDb = (databaseUrl: string): Kysely<Database> =>
   new Kysely<Database>({

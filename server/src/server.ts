@@ -4,6 +4,8 @@ import { ConfigError, loadConfig } from "./config.js";
 import type { Config } from "./config.js";
 import { createDb, pingDb } from "./db/connection.js";
 import { createLogger } from "./logger.js";
+import { createIdentityRepository } from "./modules/identity/repository.js";
+import { createIdentityService } from "./modules/identity/service.js";
 
 dotenv.config({ quiet: true });
 
@@ -32,7 +34,8 @@ const start = (): void => {
     }
   };
 
-  const app = createApp({ config, logger, checkDb });
+  const identity = createIdentityService(createIdentityRepository(db));
+  const app = createApp({ config, logger, checkDb, identity });
 
   const server = app.listen(config.PORT, () => {
     logger.info("server_started", { port: config.PORT });

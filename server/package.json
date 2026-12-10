@@ -12,12 +12,14 @@
     "test:watch": "vitest",
     "test:pg": "vitest run src/db",
     "migrate": "tsx src/db/migrate-cli.ts",
-    "migrate:down": "tsx src/db/migrate-cli.ts down"
+    "migrate:down": "tsx src/db/migrate-cli.ts down",
+    "create-admin": "tsx src/scripts/create-admin.ts"
   },
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
     "helmet": "^8.3.0",
     "kysely": "^0.29.9",
     "pg": "^8.23.1",
