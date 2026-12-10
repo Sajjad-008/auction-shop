@@ -186,6 +186,20 @@ auction-shop/
 | `/notifications`، `/support`                 | اعلان‌ها و پشتیبانی       | کاربر واردشده            |
 | `/seller`، `/seller/auctions`، `/seller/new` | پنل فروشنده               | فروشنده                  |
 
+## اجرای بک‌اند
+
+نیازمند Node.js و PostgreSQL (نصب محلی، بدون Docker).
+
+```bash
+cd server
+cp .env.example .env        # مقدارها را (به‌خصوص رمز دیتابیس) تنظیم کنید
+npm install
+npm run migrate
+npm run dev                 # http://localhost:3000/api/v1/health
+```
+
+دستورها: `npm test`، `npm run test:pg` (فقط تست‌های دیتابیس)، `npm run typecheck`، `npm run build`.
+
 ## روش کار با گیت
 
 - `main`: نسخه‌ی پایدار

@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import { createApp } from "./app.js";
 import { ConfigError, loadConfig } from "./config.js";
 import type { Config } from "./config.js";
-import { createDb, pingDb } from "../db/connection.js";
+import { createDb, pingDb } from "./db/connection.js";
 import { createLogger } from "./logger.js";
 
 dotenv.config({ quiet: true });
