@@ -1,5 +1,8 @@
-import type { MigrationRecord } from '../migrator.js'
+import type { MigrationRecord } from "../migrator.js";
+import * as createUsers from "./20261208_001_create_users.js";
+import * as createSessions from "./20261208_002_create_sessions.js";
 
-// هر مهاجرت جدید اینجا با نامی مرتب‌شونده ثبت می‌شود: 'YYYYMMDD_NNN_name'
-// اولین مهاجرت واقعی (جدول کاربران) با F-012 می‌آید
-export const migrations: MigrationRecord = {}
+export const migrations: MigrationRecord = {
+  "20261208_001_create_users": createUsers,
+  "20261208_002_create_sessions": createSessions,
+};

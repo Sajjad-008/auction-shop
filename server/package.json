@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "test:pg": "vitest run src/db",
     "migrate": "tsx src/db/migrate-cli.ts",
-    "migrate:down": "tsx src/db/migrate-cli.ts down"
+    "migrate:down": "tsx src/db/migrate-cli.ts down",
+    "create-admin": "tsx src/scripts/create-admin.ts"
   },
   "dependencies": {
     "cors": "^2.8.6",
