@@ -6,6 +6,9 @@ import { createDb, pingDb } from "./db/connection.js";
 import { createLogger } from "./logger.js";
 import { createIdentityRepository } from "./modules/identity/repository.js";
 import { createIdentityService } from "./modules/identity/service.js";
+import { createAuctionsRepository } from "./modules/auctions/repository.js";
+import { createAuctionsService } from "./modules/auctions/service.js";
+import { createRuleBasedModerator } from "./modules/moderation/moderator.js";
 
 dotenv.config({ quiet: true });
 
@@ -35,7 +38,10 @@ const start = (): void => {
   };
 
   const identity = createIdentityService(createIdentityRepository(db));
-  const app = createApp({ config, logger, checkDb, identity });
+  const auctions = createAuctionsService(createAuctionsRepository(db), {
+    moderator: createRuleBasedModerator(),
+  });
+  const app = createApp({ config, logger, checkDb, identity, auctions });
 
   const server = app.listen(config.PORT, () => {
     logger.info("server_started", { port: config.PORT });

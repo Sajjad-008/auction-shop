@@ -10,6 +10,13 @@ import { notFound } from "./middleware/notFound.js";
 import { createOriginCheck } from "./middleware/originCheck.js";
 import { requestId } from "./middleware/requestId.js";
 import { createRequestLogger } from "./middleware/requestLogger.js";
+import {
+  createAdminAuctionsRouter,
+  createAuctionsRouter,
+  createCategoriesRouter,
+  createSellerAuctionsRouter,
+} from "./modules/auctions/router.js";
+import type { AuctionsService } from "./modules/auctions/service.js";
 import { createHealthRouter } from "./modules/health/health.router.js";
 import { createAuth } from "./modules/identity/auth.middleware.js";
 import { createAuthRouter } from "./modules/identity/router.js";
@@ -20,6 +27,7 @@ export interface AppDeps {
   checkDb: () => Promise<boolean>;
   logger?: Logger;
   identity?: IdentityService;
+  auctions?: AuctionsService;
   authRateLimit?: { windowMs: number; limit: number };
 }
 
@@ -30,6 +38,7 @@ export const createApp = ({
   checkDb,
   logger = createLogger(config.LOG_LEVEL),
   identity,
+  auctions,
   authRateLimit = DEFAULT_AUTH_LIMITS,
 }: AppDeps): Express => {
   const app = express();
@@ -60,6 +69,14 @@ export const createApp = ({
         limits: authRateLimit,
       }),
     );
+
+    if (auctions) {
+      const deps = { service: auctions, auth };
+      app.use("/api/v1/categories", createCategoriesRouter(deps));
+      app.use("/api/v1/auctions", createAuctionsRouter(deps));
+      app.use("/api/v1/seller", createSellerAuctionsRouter(deps));
+      app.use("/api/v1/admin", createAdminAuctionsRouter(deps));
+    }
   }
 
   app.use(notFound);

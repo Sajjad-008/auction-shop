@@ -242,14 +242,12 @@ describe.skipIf(!url)("catalog API", () => {
       };
       const failingApp = makeApp(broken);
       const agent = request.agent(failingApp);
-      await agent
-        .post("/api/v1/auth/register")
-        .send({
-          name: "فروشنده نمونه",
-          email: "s@example.com",
-          password: "password-123",
-          role: "seller",
-        });
+      await agent.post("/api/v1/auth/register").send({
+        name: "فروشنده نمونه",
+        email: "s@example.com",
+        password: "password-123",
+        role: "seller",
+      });
       const res = await agent.post("/api/v1/auctions").send(goodAuction);
       expect(res.status).toBe(201);
       expect(res.body.auction.status).toBe("pending_review");
@@ -277,14 +275,12 @@ describe.skipIf(!url)("catalog API", () => {
         "seller@example.com",
       );
 
-      const invalid = await agent
-        .post("/api/v1/auctions")
-        .send({
-          ...goodAuction,
-          title: "ab",
-          startPrice: 10,
-          durationMinutes: 45,
-        });
+      const invalid = await agent.post("/api/v1/auctions").send({
+        ...goodAuction,
+        title: "ab",
+        startPrice: 10,
+        durationMinutes: 45,
+      });
       expect(invalid.status).toBe(422);
       expect(invalid.body.fields).toHaveProperty("title");
       expect(invalid.body.fields).toHaveProperty("startPrice");

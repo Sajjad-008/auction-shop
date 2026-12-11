@@ -1,0 +1,278 @@
+import { AppError, messages } from "../../errors.js";
+import type { PublicUser } from "../identity/service.js";
+import type {
+  ContentModerator,
+  ModerationDecision,
+} from "../moderation/moderator.js";
+import { normalizeText } from "../moderation/normalize.js";
+import { detectImageType } from "./imageType.js";
+import { maskName } from "./mask.js";
+import type { AuctionsRepository, AuctionWithCategory } from "./repository.js";
+import type {
+  CreateAuctionInput,
+  DecisionInput,
+  ListQuery,
+} from "./schemas.js";
+
+export interface AuctionsOptions {
+  moderator: ContentModerator;
+  now?: () => Date;
+}
+
+export interface AuctionSummary {
+  id: number;
+  title: string;
+  category: string;
+  image: string | null;
+  startPrice: number;
+  bidStep: number;
+  currentPrice: number;
+  bidCount: number;
+  endAt: string | null;
+  status: string;
+  createdAt: string;
+}
+
+const imageUrl = (id: number): string => `/api/v1/auctions/${id}/image`;
+
+const toSummary = (a: AuctionWithCategory): AuctionSummary => ({
+  id: a.id,
+  title: a.title,
+  category: a.category_slug,
+  image: a.has_image ? imageUrl(a.id) : null,
+  startPrice: a.start_price,
+  bidStep: a.bid_step,
+  currentPrice: a.highest_bid ?? a.start_price,
+  bidCount: a.bid_count,
+  endAt: a.end_at ? a.end_at.toISOString() : null,
+  status: a.status,
+  createdAt: a.created_at.toISOString(),
+});
+
+const notFound = (): AppError =>
+  new AppError(404, "AUCTION_NOT_FOUND", messages.auctionNotFound);
+
+export const createAuctionsService = (
+  repo: AuctionsRepository,
+  options: AuctionsOptions,
+) => {
+  const { moderator } = options;
+  const now = options.now ?? (() => new Date());
+
+  const canView = (a: AuctionWithCategory, viewer?: PublicUser): boolean =>
+    a.status === "running" ||
+    (!!viewer && (viewer.id === a.seller_id || viewer.role === "admin"));
+
+  const mustFind = async (id: number): Promise<AuctionWithCategory> => {
+    const found = await repo.findAuction(id);
+    if (!found) throw notFound();
+    return found;
+  };
+
+  const mustOwn = async (
+    id: number,
+    seller: PublicUser,
+  ): Promise<AuctionWithCategory> => {
+    const found = await repo.findAuction(id);
+    if (!found || found.seller_id !== seller.id) throw notFound();
+    return found;
+  };
+
+  const runModeration = async (
+    input: CreateAuctionInput,
+  ): Promise<ModerationDecision> => {
+    try {
+      return await moderator.check({
+        title: input.title,
+        description: input.description,
+      });
+    } catch {
+      // خطای سرویس بررسی هرگز به تأیید خودکار منجر نمی‌شود
+      return {
+        outcome: "needs_review",
+        reason: messages.moderationUnavailable,
+      };
+    }
+  };
+
+  return {
+    async listCategories() {
+      const rows = await repo.listCategories();
+      const slugById = new Map(rows.map((row) => [row.id, row.slug]));
+      return rows.map((row) => ({
+        slug: row.slug,
+        name: row.name,
+        parentSlug:
+          row.parent_id === null ? null : (slugById.get(row.parent_id) ?? null),
+      }));
+    },
+
+    async create(
+      seller: PublicUser,
+      input: CreateAuctionInput,
+    ): Promise<AuctionSummary> {
+      const category = await repo.findCategoryBySlug(input.category);
+      if (!category) {
+        throw new AppError(422, "VALIDATION_ERROR", messages.validation, {
+          category: messages.categoryUnknown,
+        });
+      }
+
+      const decision = await runModeration(input);
+      const current = now();
+      const published = decision.outcome === "approved";
+
+      const id = await repo.insertAuction({
+        sellerId: seller.id,
+        categoryId: category.id,
+        title: input.title,
+        description: input.description,
+        searchText: normalizeText(`${input.title} ${input.description}`),
+        startPrice: input.startPrice,
+        bidStep: input.bidStep,
+        durationMinutes: input.durationMinutes,
+        status: published
+          ? "running"
+          : decision.outcome === "rejected"
+            ? "rejected"
+            : "pending_review",
+        reviewReason: decision.reason,
+        reviewedAt: decision.outcome === "needs_review" ? null : current,
+        publishedAt: published ? current : null,
+        endAt: published
+          ? new Date(current.getTime() + input.durationMinutes * 60_000)
+          : null,
+      });
+
+      return toSummary(await mustFind(id));
+    },
+
+    async listPublic(query: ListQuery) {
+      const words = normalizeText(query.q ?? "")
+        .split(" ")
+        .filter(Boolean)
+        .slice(0, 8);
+      const { rows, total } = await repo.listPublic({
+        category: query.category,
+        words,
+        status: query.status,
+        sort: query.sort,
+        page: query.page,
+        pageSize: query.pageSize,
+        now: now(),
+      });
+      return {
+        items: rows.map(toSummary),
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+      };
+    },
+
+    async getDetail(id: number, viewer?: PublicUser) {
+      const a = await repo.findAuction(id);
+      if (!a || !canView(a, viewer)) throw notFound();
+
+      const bids = await repo.listBids(id);
+      const isOwner = viewer?.id === a.seller_id;
+      const seesReason = isOwner || viewer?.role === "admin";
+
+      return {
+        ...toSummary(a),
+        description: a.description,
+        minNextBid:
+          a.highest_bid === null ? a.start_price : a.highest_bid + a.bid_step,
+        isOwner,
+        reviewReason: seesReason ? a.review_reason : null,
+        bids: bids.map((bid) => ({
+          user: maskName(bid.userName),
+          amount: bid.amount,
+          at: bid.createdAt.toISOString(),
+          mine: viewer?.id === bid.userId,
+        })),
+      };
+    },
+
+    async getImage(id: number, viewer?: PublicUser) {
+      const a = await repo.findAuction(id);
+      if (!a || !a.has_image || !canView(a, viewer)) throw notFound();
+      const image = await repo.findImage(id);
+      if (!image) throw notFound();
+      return { ...image, isPublic: a.status === "running" };
+    },
+
+    async setImage(
+      id: number,
+      seller: PublicUser,
+      data: Buffer,
+    ): Promise<void> {
+      await mustOwn(id, seller);
+      const type = detectImageType(data);
+      if (!type)
+        throw new AppError(415, "INVALID_IMAGE", messages.invalidImage);
+      await repo.saveImage(id, type, data);
+    },
+
+    async listMine(seller: PublicUser) {
+      const rows = await repo.listBySeller(seller.id);
+      return rows.map((a) => ({
+        ...toSummary(a),
+        reviewReason: a.review_reason,
+      }));
+    },
+
+    async remove(id: number, seller: PublicUser): Promise<void> {
+      const a = await mustOwn(id, seller);
+      if (a.bid_count > 0)
+        throw new AppError(409, "AUCTION_HAS_BIDS", messages.auctionHasBids);
+      await repo.deleteAuction(id);
+    },
+
+    async listPending() {
+      const rows = await repo.listPending();
+      return rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        category: row.categorySlug,
+        sellerName: row.sellerName,
+        createdAt: row.createdAt.toISOString(),
+      }));
+    },
+
+    async decide(
+      id: number,
+      admin: PublicUser,
+      input: DecisionInput,
+    ): Promise<AuctionSummary> {
+      const a = await mustFind(id);
+      if (a.status !== "pending_review" && a.status !== "rejected") {
+        throw new AppError(409, "INVALID_STATE", messages.invalidState);
+      }
+
+      const current = now();
+      if (input.decision === "approve") {
+        await repo.applyReview(id, {
+          status: "running",
+          reviewReason: null,
+          reviewedBy: admin.id,
+          reviewedAt: current,
+          publishedAt: current,
+          endAt: new Date(current.getTime() + a.duration_minutes * 60_000),
+        });
+      } else {
+        await repo.applyReview(id, {
+          status: "rejected",
+          reviewReason: input.reason ?? null,
+          reviewedBy: admin.id,
+          reviewedAt: current,
+          publishedAt: null,
+          endAt: null,
+        });
+      }
+      return toSummary(await mustFind(id));
+    },
+  };
+};
+
+export type AuctionsService = ReturnType<typeof createAuctionsService>;

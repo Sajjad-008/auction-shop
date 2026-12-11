@@ -41,6 +41,13 @@ export const messages = {
   invalidCredentials: "ایمیل یا رمز عبور نادرست است.",
   suspended:
     "حساب کاربری شما مسدود شده است. برای پیگیری با پشتیبانی تماس بگیرید.",
+  auctionNotFound: "مزایده‌ای با این شناسه یافت نشد.",
+  auctionHasBids: "مزایده‌ای که پیشنهاد دارد قابل حذف نیست.",
+  invalidImage: "فقط تصویر JPEG، PNG یا WebP پذیرفته می‌شود.",
+  invalidState: "وضعیت فعلی مزایده اجازه‌ی این کار را نمی‌دهد.",
+  categoryUnknown: "دسته‌بندی انتخاب‌شده معتبر نیست.",
+  moderationUnavailable:
+    "بررسی خودکار در دسترس نبود؛ مزایده برای بررسی مدیر ارسال شد.",
 };
 
 export const sendError = (

@@ -1,0 +1,129 @@
+import express, { Router } from "express";
+import { AppError, messages } from "../../errors.js";
+import { getUser } from "../identity/auth.middleware.js";
+import type { Auth } from "../identity/auth.middleware.js";
+import {
+  createAuctionSchema,
+  decisionSchema,
+  listQuerySchema,
+  parseWith,
+} from "./schemas.js";
+import type { AuctionsService } from "./service.js";
+
+interface Deps {
+  service: AuctionsService;
+  auth: Auth;
+}
+
+const parseId = (value: string | string[]): number => {
+  if (Array.isArray(value)) {
+    throw new AppError(404, "AUCTION_NOT_FOUND", messages.auctionNotFound);
+  }
+  const id = Number(value);
+  if (!Number.isInteger(id) || id < 1) {
+    throw new AppError(404, "AUCTION_NOT_FOUND", messages.auctionNotFound);
+  }
+  return id;
+};
+
+export const createCategoriesRouter = ({ service }: Deps) => {
+  const router = Router();
+  router.get("/", async (_req, res) => {
+    res.json({ categories: await service.listCategories() });
+  });
+  return router;
+};
+
+export const createAuctionsRouter = ({ service, auth }: Deps) => {
+  const router = Router();
+
+  router.get("/", async (req, res) => {
+    res.json(await service.listPublic(parseWith(listQuerySchema, req.query)));
+  });
+
+  router.post("/", auth.requireRole("seller"), async (req, res) => {
+    const input = parseWith(createAuctionSchema, req.body);
+    res
+      .status(201)
+      .json({ auction: await service.create(getUser(res)!, input) });
+  });
+
+  router.get("/:id", auth.optionalAuth, async (req, res) => {
+    res.json({
+      auction: await service.getDetail(parseId(req.params.id), getUser(res)),
+    });
+  });
+
+  router.get("/:id/image", auth.optionalAuth, async (req, res) => {
+    const image = await service.getImage(parseId(req.params.id), getUser(res));
+    res.type(image.contentType);
+
+    res.set("Cross-Origin-Resource-Policy", "cross-origin");
+    res.set(
+      "Cache-Control",
+      image.isPublic ? "public, max-age=300" : "private, no-store",
+    );
+    res.send(image.data);
+  });
+
+  router.put(
+    "/:id/image",
+    auth.requireRole("seller"),
+    express.raw({
+      type: ["image/jpeg", "image/png", "image/webp"],
+      limit: "300kb",
+    }),
+    async (req, res) => {
+      const data: unknown = req.body;
+      if (!Buffer.isBuffer(data)) {
+        throw new AppError(415, "INVALID_IMAGE", messages.invalidImage);
+      }
+      await service.setImage(parseId(req.params.id), getUser(res)!, data);
+      res.status(204).end();
+    },
+  );
+
+  router.delete("/:id", auth.requireRole("seller"), async (req, res) => {
+    await service.remove(parseId(req.params.id), getUser(res)!);
+    res.status(204).end();
+  });
+
+  return router;
+};
+
+export const createSellerAuctionsRouter = ({ service, auth }: Deps) => {
+  const router = Router();
+  router.get("/auctions", auth.requireRole("seller"), async (_req, res) => {
+    res.json({ items: await service.listMine(getUser(res)!) });
+  });
+  return router;
+};
+
+export const createAdminAuctionsRouter = ({ service, auth }: Deps) => {
+  const router = Router();
+
+  router.get(
+    "/auctions/pending",
+    auth.requireRole("admin"),
+    async (_req, res) => {
+      res.json({ items: await service.listPending() });
+    },
+  );
+
+  router.post(
+    "/auctions/:id/decision",
+    auth.requireRole("admin"),
+    async (req, res) => {
+      const input = parseWith(decisionSchema, req.body);
+      res.json({
+        auction: await service.decide(
+          parseId(req.params.id),
+          getUser(res)!,
+          input,
+        ),
+      });
+    },
+  );
+
+  return router;
+};

@@ -2,6 +2,8 @@ import type { Generated, Selectable } from "kysely";
 
 export type Role = "buyer" | "seller" | "admin";
 export type UserStatus = "active" | "suspended";
+export type AuctionStatus = "pending_review" | "rejected" | "running";
+export type BidStatus = "active" | "void";
 
 export interface UsersTable {
   id: Generated<number>;
@@ -20,9 +22,60 @@ export interface SessionsTable {
   created_at: Generated<Date>;
 }
 
+export interface CategoriesTable {
+  id: Generated<number>;
+  slug: string;
+  name: string;
+  parent_id: number | null;
+}
+
+export interface AuctionsTable {
+  id: Generated<number>;
+  seller_id: number;
+  category_id: number;
+  title: string;
+  description: string;
+  search_text: string;
+  start_price: number;
+  bid_step: number;
+  duration_minutes: number;
+  status: AuctionStatus;
+  review_reason: string | null;
+  reviewed_by: number | null;
+  reviewed_at: Date | null;
+  has_image: Generated<boolean>;
+  highest_bid: number | null;
+  highest_bidder_id: number | null;
+  bid_count: Generated<number>;
+  created_at: Generated<Date>;
+  published_at: Date | null;
+  end_at: Date | null;
+}
+
+export interface AuctionImagesTable {
+  auction_id: number;
+  content_type: string;
+  data: Buffer;
+}
+
+export interface BidsTable {
+  id: Generated<number>;
+  auction_id: number;
+  user_id: number;
+  amount: number;
+  status: Generated<BidStatus>;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
+  categories: CategoriesTable;
+  auctions: AuctionsTable;
+  auction_images: AuctionImagesTable;
+  bids: BidsTable;
 }
 
 export type UserRow = Selectable<UsersTable>;
+export type AuctionRow = Selectable<AuctionsTable>;
+export type CategoryRow = Selectable<CategoriesTable>;
