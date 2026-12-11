@@ -1,0 +1,280 @@
+import { sql } from "kysely";
+import type { Kysely } from "kysely";
+import type {
+  AuctionRow,
+  AuctionStatus,
+  CategoryRow,
+  Database,
+} from "../../db/types.js";
+
+export type AuctionWithCategory = AuctionRow & { category_slug: string };
+export type ListSort = "end" | "newest" | "priceAsc" | "priceDesc" | "bids";
+
+export interface NewAuctionRecord {
+  sellerId: number;
+  categoryId: number;
+  title: string;
+  description: string;
+  searchText: string;
+  startPrice: number;
+  bidStep: number;
+  durationMinutes: number;
+  status: AuctionStatus;
+  reviewReason: string | null;
+  reviewedAt: Date | null;
+  publishedAt: Date | null;
+  endAt: Date | null;
+}
+
+export interface ListFilters {
+  category?: string;
+  words: string[];
+  status?: "running" | "ended";
+  sort: ListSort;
+  page: number;
+  pageSize: number;
+  now: Date;
+}
+
+export interface BidRecord {
+  userId: number;
+  userName: string;
+  amount: number;
+  createdAt: Date;
+}
+
+export interface PendingRecord {
+  id: number;
+  title: string;
+  description: string;
+  categorySlug: string;
+  sellerName: string;
+  createdAt: Date;
+}
+
+export interface ReviewPatch {
+  status: AuctionStatus;
+  reviewReason: string | null;
+  reviewedBy: number | null;
+  reviewedAt: Date;
+  publishedAt: Date | null;
+  endAt: Date | null;
+}
+
+export interface AuctionsRepository {
+  listCategories(): Promise<CategoryRow[]>;
+  findCategoryBySlug(slug: string): Promise<CategoryRow | undefined>;
+  insertAuction(record: NewAuctionRecord): Promise<number>;
+  findAuction(id: number): Promise<AuctionWithCategory | undefined>;
+  listPublic(
+    filters: ListFilters,
+  ): Promise<{ rows: AuctionWithCategory[]; total: number }>;
+  listBySeller(sellerId: number): Promise<AuctionWithCategory[]>;
+  listPending(): Promise<PendingRecord[]>;
+  listBids(auctionId: number): Promise<BidRecord[]>;
+  deleteAuction(id: number): Promise<void>;
+  saveImage(
+    auctionId: number,
+    contentType: string,
+    data: Buffer,
+  ): Promise<void>;
+  findImage(
+    auctionId: number,
+  ): Promise<{ contentType: string; data: Buffer } | undefined>;
+  applyReview(id: number, patch: ReviewPatch): Promise<void>;
+}
+
+const escapeLike = (value: string): string => value.replace(/[\\%_]/g, "\\$&");
+
+const orderBy = {
+  end: sql`a.end_at asc, a.id asc`,
+  newest: sql`a.published_at desc, a.id desc`,
+  priceAsc: sql`coalesce(a.highest_bid, a.start_price) asc, a.id asc`,
+  priceDesc: sql`coalesce(a.highest_bid, a.start_price) desc, a.id desc`,
+  bids: sql`a.bid_count desc, a.id asc`,
+};
+
+export const createAuctionsRepository = (
+  db: Kysely<Database>,
+): AuctionsRepository => {
+  const withCategory = () =>
+    db
+      .selectFrom("auctions as a")
+      .innerJoin("categories as c", "c.id", "a.category_id")
+      .selectAll("a")
+      .select("c.slug as category_slug");
+
+  return {
+    listCategories: () =>
+      db.selectFrom("categories").selectAll().orderBy("id").execute(),
+
+    findCategoryBySlug: (slug) =>
+      db
+        .selectFrom("categories")
+        .selectAll()
+        .where("slug", "=", slug)
+        .executeTakeFirst(),
+
+    insertAuction: async (record) => {
+      const row = await db
+        .insertInto("auctions")
+        .values({
+          seller_id: record.sellerId,
+          category_id: record.categoryId,
+          title: record.title,
+          description: record.description,
+          search_text: record.searchText,
+          start_price: record.startPrice,
+          bid_step: record.bidStep,
+          duration_minutes: record.durationMinutes,
+          status: record.status,
+          review_reason: record.reviewReason,
+          reviewed_at: record.reviewedAt,
+          published_at: record.publishedAt,
+          end_at: record.endAt,
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+
+    findAuction: (id) =>
+      withCategory().where("a.id", "=", id).executeTakeFirst(),
+
+    listPublic: async (filters) => {
+      let query = db
+        .selectFrom("auctions as a")
+        .innerJoin("categories as c", "c.id", "a.category_id")
+        .where("a.status", "=", "running");
+
+      if (filters.category)
+        query = query.where("c.slug", "=", filters.category);
+      for (const word of filters.words) {
+        query = query.where("a.search_text", "like", `%${escapeLike(word)}%`);
+      }
+      if (filters.status === "running")
+        query = query.where("a.end_at", ">", filters.now);
+      if (filters.status === "ended")
+        query = query.where("a.end_at", "<=", filters.now);
+
+      const rows = await query
+        .selectAll("a")
+        .select("c.slug as category_slug")
+        .orderBy(orderBy[filters.sort])
+        .limit(filters.pageSize)
+        .offset((filters.page - 1) * filters.pageSize)
+        .execute();
+
+      const counted = await query
+        .select(sql<number>`count(*)`.as("total"))
+        .executeTakeFirstOrThrow();
+
+      return { rows, total: counted.total };
+    },
+
+    listBySeller: (sellerId) =>
+      withCategory()
+        .where("a.seller_id", "=", sellerId)
+        .orderBy("a.id", "desc")
+        .execute(),
+
+    listPending: async () => {
+      const rows = await db
+        .selectFrom("auctions as a")
+        .innerJoin("categories as c", "c.id", "a.category_id")
+        .innerJoin("users as u", "u.id", "a.seller_id")
+        .where("a.status", "=", "pending_review")
+        .select([
+          "a.id",
+          "a.title",
+          "a.description",
+          "a.created_at",
+          "c.slug as category_slug",
+          "u.name as seller_name",
+        ])
+        .orderBy("a.id")
+        .execute();
+
+      return rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        categorySlug: row.category_slug,
+        sellerName: row.seller_name,
+        createdAt: row.created_at,
+      }));
+    },
+
+    listBids: async (auctionId) => {
+      const rows = await db
+        .selectFrom("bids as b")
+        .innerJoin("users as u", "u.id", "b.user_id")
+        .where("b.auction_id", "=", auctionId)
+        .where("b.status", "=", "active")
+        .select([
+          "b.user_id",
+          "u.name as user_name",
+          "b.amount",
+          "b.created_at",
+        ])
+        .orderBy("b.amount", "desc")
+        .execute();
+
+      return rows.map((row) => ({
+        userId: row.user_id,
+        userName: row.user_name,
+        amount: row.amount,
+        createdAt: row.created_at,
+      }));
+    },
+
+    deleteAuction: async (id) => {
+      await db.deleteFrom("auctions").where("id", "=", id).execute();
+    },
+
+    saveImage: async (auctionId, contentType, data) => {
+      await db.transaction().execute(async (trx) => {
+        await trx
+          .insertInto("auction_images")
+          .values({ auction_id: auctionId, content_type: contentType, data })
+          .onConflict((conflict) =>
+            conflict
+              .column("auction_id")
+              .doUpdateSet({ content_type: contentType, data }),
+          )
+          .execute();
+        await trx
+          .updateTable("auctions")
+          .set({ has_image: true })
+          .where("id", "=", auctionId)
+          .execute();
+      });
+    },
+
+    findImage: async (auctionId) => {
+      const row = await db
+        .selectFrom("auction_images")
+        .select(["content_type", "data"])
+        .where("auction_id", "=", auctionId)
+        .executeTakeFirst();
+      return row
+        ? { contentType: row.content_type, data: row.data }
+        : undefined;
+    },
+
+    applyReview: async (id, patch) => {
+      await db
+        .updateTable("auctions")
+        .set({
+          status: patch.status,
+          review_reason: patch.reviewReason,
+          reviewed_by: patch.reviewedBy,
+          reviewed_at: patch.reviewedAt,
+          published_at: patch.publishedAt,
+          end_at: patch.endAt,
+        })
+        .where("id", "=", id)
+        .execute();
+    },
+  };
+};
