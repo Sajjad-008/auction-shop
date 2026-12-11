@@ -21,6 +21,8 @@ import { createHealthRouter } from "./modules/health/health.router.js";
 import { createAuth } from "./modules/identity/auth.middleware.js";
 import { createAuthRouter } from "./modules/identity/router.js";
 import type { IdentityService } from "./modules/identity/service.js";
+import { createBiddingRouter } from "./modules/bidding/router.js";
+import type { BiddingService } from "./modules/bidding/service.js";
 
 export interface AppDeps {
   config: Config;
@@ -29,9 +31,12 @@ export interface AppDeps {
   identity?: IdentityService;
   auctions?: AuctionsService;
   authRateLimit?: { windowMs: number; limit: number };
+  bidding?: BiddingService;
+  bidRateLimit?: { windowMs: number; limit: number };
 }
 
 const DEFAULT_AUTH_LIMITS = { windowMs: 15 * 60 * 1000, limit: 20 };
+const DEFAULT_BID_LIMITS = { windowMs: 60_000, limit: 30 };
 
 export const createApp = ({
   config,
@@ -40,6 +45,8 @@ export const createApp = ({
   identity,
   auctions,
   authRateLimit = DEFAULT_AUTH_LIMITS,
+  bidding,
+  bidRateLimit = DEFAULT_BID_LIMITS,
 }: AppDeps): Express => {
   const app = express();
 
@@ -76,6 +83,12 @@ export const createApp = ({
       app.use("/api/v1/auctions", createAuctionsRouter(deps));
       app.use("/api/v1/seller", createSellerAuctionsRouter(deps));
       app.use("/api/v1/admin", createAdminAuctionsRouter(deps));
+    }
+    if (bidding) {
+      app.use(
+        "/api/v1/auctions",
+        createBiddingRouter({ service: bidding, auth, limits: bidRateLimit }),
+      );
     }
   }
 
