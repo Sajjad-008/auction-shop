@@ -17,7 +17,14 @@ export const createErrorHandler =
     }
 
     if (error instanceof AppError) {
-      sendError(res, error.status, error.code, error.message, error.fields);
+      sendError(
+        res,
+        error.status,
+        error.code,
+        error.message,
+        error.fields,
+        error.details,
+      );
       return;
     }
     if (hasType(error, "entity.parse.failed")) {

@@ -4,18 +4,21 @@ export class AppError extends Error {
   readonly status: number;
   readonly code: string;
   readonly fields?: Record<string, string>;
+  readonly details?: Record<string, unknown>;
 
   constructor(
     status: number,
     code: string,
     message: string,
     fields?: Record<string, string>,
+    details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "AppError";
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.details = details;
   }
 }
 
@@ -24,6 +27,7 @@ export interface ErrorBody {
   message: string;
   requestId: string;
   fields?: Record<string, string>;
+  details?: Record<string, unknown>;
 }
 
 export const messages = {
@@ -48,6 +52,12 @@ export const messages = {
   categoryUnknown: "دسته‌بندی انتخاب‌شده معتبر نیست.",
   moderationUnavailable:
     "بررسی خودکار در دسترس نبود؛ مزایده برای بررسی مدیر ارسال شد.",
+  auctionEnded: "زمان این مزایده به پایان رسیده است.",
+  alreadyHighest: "پیشنهاد شما هم‌اکنون بالاترین پیشنهاد است.",
+  roleNotAllowed: "تنها حساب خریدار می‌تواند پیشنهاد ثبت کند.",
+  idempotencyInvalid:
+    "کلید یکتای درخواست (Idempotency-Key) الزامی است و باید ۸ تا ۱۰۰ نویسه‌ی معتبر داشته باشد.",
+  keyReused: "این کلید قبلاً برای درخواست دیگری استفاده شده است.",
 };
 
 export const sendError = (
@@ -56,6 +66,7 @@ export const sendError = (
   code: string,
   message: string,
   fields?: Record<string, string>,
+  details?: Record<string, unknown>,
 ): void => {
   const requestId =
     typeof res.locals.requestId === "string" ? res.locals.requestId : "unknown";
@@ -64,6 +75,7 @@ export const sendError = (
     message,
     requestId,
     ...(fields ? { fields } : {}),
+    ...(details ? { details } : {}),
   };
   res.status(status).json(body);
 };

@@ -74,8 +74,17 @@ export interface Database {
   auctions: AuctionsTable;
   auction_images: AuctionImagesTable;
   bids: BidsTable;
+  idempotency_keys: IdempotencyKeysTable;
 }
 
 export type UserRow = Selectable<UsersTable>;
 export type AuctionRow = Selectable<AuctionsTable>;
 export type CategoryRow = Selectable<CategoriesTable>;
+
+export interface IdempotencyKeysTable {
+  user_id: number;
+  key: string;
+  fingerprint: string;
+  response: string | null;
+  created_at: Generated<Date>;
+}
