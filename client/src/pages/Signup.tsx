@@ -3,8 +3,11 @@ import type { ChangeEvent, FocusEvent, FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { ShoppingBag, Store } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { ApiError } from "../api/client";
+import type { RegisterInput } from "../api/auth";
 import AuthShell from "../components/auth/AuthShell";
 import FormField from "../components/ui/FormField";
+import { panelPath } from "../utils/paths";
 import {
   validateName,
   validateEmail,
@@ -12,17 +15,18 @@ import {
   validateConfirm,
 } from "../utils/validation";
 import type { Role, User } from "../types";
-import { panelPath } from "../utils/paths";
 
 interface Props {
   user: User | null;
-  onRegister: (user: User) => void;
+  onRegister: (input: RegisterInput) => Promise<void>;
   dark: boolean;
   onToggleTheme: () => void;
 }
 
+type SignupRole = RegisterInput["role"];
+
 const roleOptions: {
-  key: Role;
+  key: SignupRole;
   icon: LucideIcon;
   title: string;
   text: string;
@@ -41,6 +45,8 @@ const roleOptions: {
   },
 ];
 
+const GENERIC_ERROR = "خطایی رخ داد. لطفاً دوباره تلاش کنید.";
+
 export default function Signup({
   user,
   onRegister,
@@ -49,7 +55,9 @@ export default function Signup({
 }: Props) {
   const state = useLocation().state as { from?: string; role?: Role } | null;
   const from = state?.from;
-  const [role, setRole] = useState<Role>(state?.role ?? "buyer");
+  const [role, setRole] = useState<SignupRole>(
+    state?.role === "seller" ? "seller" : "buyer",
+  );
   const [values, setValues] = useState({
     name: "",
     email: "",
@@ -59,6 +67,9 @@ export default function Signup({
   });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [serverFields, setServerFields] = useState<Record<string, string>>({});
 
   if (user) return <Navigate to={from ?? panelPath(user.role)} replace />;
 
@@ -70,25 +81,54 @@ export default function Signup({
     terms: values.terms ? "" : "پذیرش قوانین الزامی است.",
   };
   const show = (k: keyof typeof errors) =>
-    (touched[k] || submitted) && errors[k];
+    (touched[k] || submitted) && errors[k]
+      ? errors[k]
+      : serverFields[k] || false;
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
     setValues((v) => ({ ...v, [name]: type === "checkbox" ? checked : value }));
+    setServerFields((f) => {
+      if (!(name in f)) return f;
+      const { [name]: _removed, ...rest } = f;
+      return rest;
+    });
+    setFormError("");
   };
   const handleBlur = (e: FocusEvent<HTMLInputElement>) =>
     setTouched((t) => ({ ...t, [e.target.name]: true }));
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitted(true);
-    if (Object.values(errors).some(Boolean)) return;
-    onRegister({ name: values.name.trim(), email: values.email.trim(), role });
+    setFormError("");
+    if (submitting || Object.values(errors).some(Boolean)) return;
+
+    setSubmitting(true);
+    try {
+      await onRegister({
+        name: values.name.trim(),
+        email: values.email.trim(),
+        password: values.password,
+        role,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "EMAIL_TAKEN") {
+        setServerFields({ email: error.message });
+      } else if (error instanceof ApiError && error.fields) {
+        setServerFields(error.fields);
+        setFormError(error.message);
+      } else {
+        setFormError(error instanceof ApiError ? error.message : GENERIC_ERROR);
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <AuthShell
-      title="ایجاد حساب کاربری جدید"
+      title="ساخت حساب جدید"
       subtitle="با چند گام ساده وارد مزایده‌ها شوید"
       dark={dark}
       onToggleTheme={onToggleTheme}
@@ -207,11 +247,21 @@ export default function Signup({
           )}
         </div>
 
+        {formError && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+          >
+            {formError}
+          </p>
+        )}
+
         <button
           type="submit"
-          className="w-full rounded-xl bg-btn py-3 font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
+          disabled={submitting}
+          className="w-full rounded-xl bg-btn py-3 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:opacity-60"
         >
-          ایجاد حساب
+          {submitting ? "در حال ساخت حساب..." : "ایجاد حساب"}
         </button>
       </form>
     </AuthShell>

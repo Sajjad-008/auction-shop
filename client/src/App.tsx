@@ -26,8 +26,17 @@ import { getMinNextBid, isEnded, formatToman, ME } from "./utils/auction";
 import { faNum } from "./utils/ticket";
 import AdminHome from "./pages/admin/AdminHome";
 import NotFound from "./pages/NotFound";
+
+import {
+  fetchMe,
+  loginRequest,
+  logoutRequest,
+  registerRequest,
+} from "./api/auth";
+
+import type { RegisterInput } from "./api/auth";
+
 import type {
-  Account,
   AppNotification,
   Auction,
   BidResult,
@@ -63,37 +72,34 @@ const save = (key: string, value: unknown): void => {
 };
 
 const msgId = () => `m${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
-const emailKey = (email: string) => email.trim().toLowerCase();
-
-const loadUser = (): User | null => {
-  const u = load<User | null>("user", null);
-  return u ? { ...u, role: u.role ?? "buyer" } : null;
-};
 
 export default function App() {
   const [auctions, setAuctions] = useState<Auction[]>(() => [
     ...load<Auction[]>("userAuctions", []),
     ...initialAuctions,
   ]);
-  const [user, setUser] = useState<User | null>(loadUser);
-  const [accounts, setAccounts] = useState<Record<string, Account>>(() =>
-    load<Record<string, Account>>("accounts", {}),
-  );
+
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
   const [favorites, setFavorites] = useState<number[]>(() =>
     load<number[]>("favorites", []),
   );
+
   const [items, setItems] = useState<AppNotification[]>(() =>
     load<AppNotification[]>("notifications", initialNotifications),
   );
+
   const [ticketItems, setTicketItems] = useState<Ticket[]>(() =>
     load<Ticket[]>("tickets", []),
   );
+
   const [dark, toggleTheme] = useTheme();
 
   useEffect(() => save("favorites", favorites), [favorites]);
   useEffect(() => save("notifications", items), [items]);
   useEffect(() => save("tickets", ticketItems), [ticketItems]);
-  useEffect(() => save("accounts", accounts), [accounts]);
+
   useEffect(
     () =>
       save(
@@ -102,6 +108,30 @@ export default function App() {
       ),
     [auctions],
   );
+
+  // دریافت وضعیت نشست کاربر از سرور
+  useEffect(() => {
+    let active = true;
+
+    // کلیدهای شبیه‌سازی قدیمی دیگر استفاده نمی‌شوند
+    localStorage.removeItem("user");
+    localStorage.removeItem("accounts");
+
+    fetchMe()
+      .then((u) => {
+        if (active) setUser(u);
+      })
+      .catch(() => {
+        // سرور در دسترس نیست؛ به‌عنوان مهمان ادامه می‌دهیم
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const addNotification = (n: NewNotification) =>
     setItems((prev) => [
@@ -118,12 +148,15 @@ export default function App() {
   const notifications: NotificationsApi = {
     items,
     unread: items.filter((x) => !x.read).length,
+
     markRead: (id) =>
       setItems((prev) =>
         prev.map((x) => (x.id === id ? { ...x, read: true } : x)),
       ),
+
     markAllRead: () =>
       setItems((prev) => prev.map((x) => ({ ...x, read: true }))),
+
     remove: (id) => setItems((prev) => prev.filter((x) => x.id !== id)),
   };
 
@@ -134,9 +167,11 @@ export default function App() {
     setTimeout(() => {
       const now = new Date().toISOString();
       const first = category !== null;
+
       const text = category
         ? autoReplies[category]
         : "پیام شما دریافت شد و در حال بررسی است.";
+
       setTicketItems((prev) =>
         prev.map(
           (t): Ticket =>
@@ -160,6 +195,7 @@ export default function App() {
               : t,
         ),
       );
+
       addNotification({
         type: "support",
         title: "پاسخ پشتیبانی",
@@ -171,10 +207,13 @@ export default function App() {
 
   const tickets: TicketsApi = {
     items: ticketItems,
+
     create: ({ category, title, message, images }: NewTicketInput) => {
       const number =
         ticketItems.reduce((m, t) => Math.max(m, t.number), 1000) + 1;
+
       const now = new Date().toISOString();
+
       const ticket: Ticket = {
         number,
         userEmail: user?.email ?? "",
@@ -187,12 +226,16 @@ export default function App() {
           { id: msgId(), from: "user", text: message, images, at: now },
         ],
       };
+
       setTicketItems((prev) => [ticket, ...prev]);
       scheduleReply(number, category);
+
       return number;
     },
+
     addMessage: (number, { text, images }) => {
       const now = new Date().toISOString();
+
       setTicketItems((prev) =>
         prev.map(
           (t): Ticket =>
@@ -209,8 +252,10 @@ export default function App() {
               : t,
         ),
       );
+
       scheduleReply(number, null);
     },
+
     setStatus: (number: number, status: TicketStatus) =>
       setTicketItems((prev) =>
         prev.map((t) =>
@@ -221,9 +266,12 @@ export default function App() {
       ),
   };
 
-  const startSession = (u: User) => {
+  // ورود به حساب کاربری از طریق API
+  const login = async (email: string, password: string): Promise<void> => {
+    const u = await loginRequest(email, password);
+
     setUser(u);
-    save("user", u);
+
     addNotification({
       type: "system",
       title: "ورود به حساب",
@@ -231,22 +279,27 @@ export default function App() {
     });
   };
 
-  const login = (u: User) => {
-    const known = accounts[emailKey(u.email)];
-    startSession(known ? { ...u, name: known.name, role: known.role } : u);
+  // ثبت‌نام از طریق API
+  const register = async (input: RegisterInput): Promise<void> => {
+    const u = await registerRequest(input);
+
+    setUser(u);
+
+    addNotification({
+      type: "system",
+      title: "حساب شما ساخته شد",
+      text: `به اوج‌بها خوش آمدید. حساب ${u.email} با موفقیت ایجاد شد.`,
+    });
   };
 
-  const register = (u: User) => {
-    setAccounts((prev) => ({
-      ...prev,
-      [emailKey(u.email)]: { name: u.name, role: u.role },
-    }));
-    startSession(u);
-  };
-
-  const logout = () => {
+  // خروج از حساب کاربری
+  const logout = (): void => {
     setUser(null);
-    localStorage.removeItem("user");
+
+    void logoutRequest().catch(() => {
+      // حتی اگر درخواست خروج به سرور نرسد،
+      // رابط کاربری از حساب خارج می‌شود.
+    });
   };
 
   const toggleFavorite = (id: number) =>
@@ -260,25 +313,35 @@ export default function App() {
         ok: false,
         message: "برای ثبت پیشنهاد، ابتدا وارد حساب کاربری شوید.",
       };
+
     if (user.role === "seller")
       return {
         ok: false,
         message:
           "حساب فروشنده امکان ثبت پیشنهاد ندارد. با حساب خریدار وارد شوید.",
       };
+
     const a = auctions.find((x) => x.id === id);
+
     if (!a) return { ok: false, message: "مزایده یافت نشد." };
+
     if (isEnded(a))
       return { ok: false, message: "این مزایده پایان یافته است." };
+
     if (a.bids[0]?.user === ME)
       return {
         ok: false,
         message:
           "آخرین پیشنهاد متعلق به شماست. لطفاً تا ثبت پیشنهاد بعدی منتظر بمانید.",
       };
+
     const min = getMinNextBid(a);
+
     if (amount < min)
-      return { ok: false, message: `حداقل پیشنهاد ${formatToman(min)} است.` };
+      return {
+        ok: false,
+        message: `حداقل پیشنهاد ${formatToman(min)} است.`,
+      };
 
     setAuctions((prev) =>
       prev.map((x) =>
@@ -293,17 +356,20 @@ export default function App() {
           : x,
       ),
     );
+
     addNotification({
       type: "bid",
       title: "پیشنهاد شما ثبت شد",
       text: `پیشنهاد ${formatToman(amount)} برای «${a.title}» ثبت شد.`,
       link: `/auction/${id}`,
     });
+
     return { ok: true, message: "پیشنهاد شما ثبت شد." };
   };
 
   const createAuction = (input: NewAuctionInput): number => {
     const id = auctions.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+
     const auction: Auction = {
       id,
       category: input.category,
@@ -318,27 +384,58 @@ export default function App() {
       bids: [],
       sellerEmail: user?.email,
     };
+
     setAuctions((prev) => [auction, ...prev]);
+
     addNotification({
       type: "system",
       title: "مزایده منتشر شد",
       text: `مزایده‌ی «${input.title}» منتشر شد.`,
       link: `/auction/${id}`,
     });
+
     return id;
   };
 
   const deleteAuction = (id: number): BidResult => {
     const a = auctions.find((x) => x.id === id);
+
     if (!a || a.sellerEmail !== user?.email)
-      return { ok: false, message: "تنها صاحب مزایده می‌تواند آن را حذف کند." };
+      return {
+        ok: false,
+        message: "تنها صاحب مزایده می‌تواند آن را حذف کند.",
+      };
+
     if (a.bids.length > 0)
-      return { ok: false, message: "مزایده‌ای که پیشنهاد دارد قابل حذف نیست." };
+      return {
+        ok: false,
+        message: "مزایده‌ای که پیشنهاد دارد قابل حذف نیست.",
+      };
+
     setAuctions((prev) => prev.filter((x) => x.id !== id));
-    return { ok: true, message: `مزایده‌ی «${a.title}» حذف شد.` };
+
+    return {
+      ok: true,
+      message: `مزایده‌ی «${a.title}» حذف شد.`,
+    };
   };
 
-  const themeProps = { dark, onToggleTheme: toggleTheme };
+  const themeProps = {
+    dark,
+    onToggleTheme: toggleTheme,
+  };
+
+  // تا زمان مشخص شدن وضعیت ورود، صفحه نمایش داده نمی‌شود
+  if (!authReady) {
+    return (
+      <div
+        role="status"
+        className="flex min-h-screen items-center justify-center text-muted"
+      >
+        در حال بارگذاری...
+      </div>
+    );
+  }
 
   return (
     <Routes>
@@ -346,10 +443,12 @@ export default function App() {
         path="/"
         element={<Landing auctions={auctions} user={user} {...themeProps} />}
       />
+
       <Route
         path="/login"
-        element={<Login user={user} onAuth={login} {...themeProps} />}
+        element={<Login user={user} onLogin={login} {...themeProps} />}
       />
+
       <Route
         path="/signup"
         element={<Signup user={user} onRegister={register} {...themeProps} />}
@@ -373,8 +472,11 @@ export default function App() {
         }
       >
         <Route path="/auctions" element={<Home />} />
+
         <Route path="/active" element={<ActiveAuctions />} />
+
         <Route path="/category/:key" element={<Home />} />
+
         <Route
           path="/my-bids"
           element={
@@ -383,6 +485,7 @@ export default function App() {
             </RoleGuard>
           }
         />
+
         <Route
           path="/favorites"
           element={
@@ -391,11 +494,17 @@ export default function App() {
             </RoleGuard>
           }
         />
+
         <Route path="/notifications" element={<Notifications />} />
+
         <Route path="/search" element={<SearchResults />} />
+
         <Route path="/support" element={<Support />} />
+
         <Route path="/support/new" element={<NewTicket />} />
+
         <Route path="/support/:number" element={<TicketChat />} />
+
         <Route path="/auction/:id" element={<AuctionDetail />} />
 
         <Route
@@ -406,6 +515,7 @@ export default function App() {
             </RoleGuard>
           }
         />
+
         <Route
           path="/seller/auctions"
           element={
@@ -414,6 +524,7 @@ export default function App() {
             </RoleGuard>
           }
         />
+
         <Route
           path="/seller/new"
           element={
@@ -422,6 +533,7 @@ export default function App() {
             </RoleGuard>
           }
         />
+
         <Route
           path="/admin/*"
           element={
@@ -431,6 +543,7 @@ export default function App() {
           }
         />
       </Route>
+
       <Route path="*" element={<NotFound user={user} {...themeProps} />} />
     </Routes>
   );
