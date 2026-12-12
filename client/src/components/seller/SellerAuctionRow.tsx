@@ -4,75 +4,122 @@ import { Trash2 } from "lucide-react";
 import AuctionImage from "../auction/AuctionImage";
 import CountdownTimer from "../auction/CountdownTimer";
 import { categories } from "../../data/categories";
-import { formatToman, getCurrentPrice } from "../../utils/auction";
-import type { Auction } from "../../types";
+import { formatToman, getCurrentPrice, isEnded } from "../../utils/auction";
+import type { SellerAuction } from "../../types";
 
 interface Props {
-  auction: Auction;
+  auction: SellerAuction;
   onDelete?: (id: number) => void;
 }
 
+const reviewBadge = {
+  pending_review: {
+    label: "در انتظار بررسی مدیر",
+    cls: "bg-primary-soft text-primary",
+  },
+  rejected: {
+    label: "رد شده",
+    cls: "bg-danger-soft text-danger",
+  },
+} as const;
+
 export default function SellerAuctionRow({ auction, onDelete }: Props) {
   const [confirming, setConfirming] = useState(false);
-  const cat = categories.find((c) => c.key === auction.category);
-  const hasBids = auction.bids.length > 0;
+
+  const category = categories.find((c) => c.key === auction.category);
+  const hasBids = auction.bidCount > 0;
+
+  const badge =
+    auction.status === "running" ? null : reviewBadge[auction.status];
+
+  const ended = isEnded(auction);
 
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-surface p-3">
-      <Link
-        to={`/auction/${auction.id}`}
-        className="flex min-w-0 flex-1 items-center gap-4"
-      >
-        <AuctionImage
-          src={auction.image}
-          alt={auction.title}
-          className="h-20 w-20 shrink-0 rounded-xl"
-        />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="truncate font-bold">{auction.title}</p>
-          <p className="text-sm text-muted">
-            {cat?.label} • {auction.bids.length.toLocaleString("fa-IR")} پیشنهاد
-          </p>
-          <p className="text-sm">
-            قیمت فعلی: {formatToman(getCurrentPrice(auction))}
-          </p>
-        </div>
-      </Link>
+    <div className="space-y-2 rounded-2xl border border-line bg-surface p-3">
+      <div className="flex flex-wrap items-center gap-4">
+        <Link
+          to={`/auction/${auction.id}`}
+          className="flex min-w-0 flex-1 items-center gap-4"
+        >
+          <AuctionImage
+            src={auction.image}
+            alt={auction.title}
+            className="h-20 w-20 shrink-0 rounded-xl"
+          />
 
-      <div className="flex items-center gap-3">
-        <CountdownTimer endAt={auction.endAt} />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="truncate font-bold">{auction.title}</p>
 
-        {onDelete &&
-          (confirming ? (
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-muted">حذف شود؟</span>
-              <button
-                onClick={() => onDelete(auction.id)}
-                className="rounded-lg bg-danger-soft px-3 py-1.5 font-bold text-danger transition-colors hover:bg-hover"
-              >
-                بله
-              </button>
-              <button
-                onClick={() => setConfirming(false)}
-                className="rounded-lg border border-line px-3 py-1.5 transition-colors hover:bg-hover active:bg-primary-soft"
-              >
-                خیر
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setConfirming(true)}
-              disabled={hasBids}
-              aria-label="حذف مزایده"
-              title={
-                hasBids ? "مزایده‌ای که پیشنهاد دارد حذف نمی‌شود" : "حذف مزایده"
-              }
-              className="rounded-lg border border-line p-2 text-danger transition-colors enabled:hover:bg-danger-soft enabled:active:bg-danger-soft disabled:cursor-not-allowed disabled:text-muted"
+            <p className="text-sm text-muted">
+              {category?.label ?? "سایر"} •{" "}
+              {auction.bidCount.toLocaleString("fa-IR")} پیشنهاد
+            </p>
+
+            <p className="text-sm">
+              قیمت فعلی: {formatToman(getCurrentPrice(auction))}
+            </p>
+          </div>
+        </Link>
+
+        <div className="flex items-center gap-3">
+          {badge && (
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold ${badge.cls}`}
             >
-              <Trash2 size={18} />
-            </button>
-          ))}
+              {badge.label}
+            </span>
+          )}
+
+          {auction.status === "running" && auction.endAt && (
+            <CountdownTimer endAt={auction.endAt} />
+          )}
+
+          {onDelete &&
+            (confirming ? (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-muted">حذف شود؟</span>
+
+                <button
+                  onClick={() => onDelete(auction.id)}
+                  className="rounded-lg bg-danger-soft px-3 py-1.5 font-bold text-danger transition-colors hover:bg-hover"
+                >
+                  بله
+                </button>
+
+                <button
+                  onClick={() => setConfirming(false)}
+                  className="rounded-lg border border-line px-3 py-1.5 transition-colors hover:bg-hover active:bg-primary-soft"
+                >
+                  خیر
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirming(true)}
+                disabled={hasBids}
+                aria-label="حذف مزایده"
+                title={
+                  hasBids
+                    ? "مزایده‌ای که پیشنهاد دارد حذف نمی‌شود"
+                    : "حذف مزایده"
+                }
+                className="rounded-lg border border-line p-2 text-danger transition-colors enabled:hover:bg-danger-soft enabled:active:bg-danger-soft disabled:cursor-not-allowed disabled:text-muted"
+              >
+                <Trash2 size={18} />
+              </button>
+            ))}
+        </div>
       </div>
+
+      {auction.status === "rejected" && auction.reviewReason && (
+        <p className="rounded-xl bg-danger-soft px-4 py-2 text-sm text-danger">
+          دلیل رد: {auction.reviewReason}
+        </p>
+      )}
+
+      {auction.status === "running" && ended && (
+        <p className="text-xs text-muted">این مزایده به پایان رسیده است.</p>
+      )}
     </div>
   );
 }

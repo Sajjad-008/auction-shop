@@ -3,7 +3,8 @@ import type { Auction } from "../types";
 
 export const SHOWCASE_SIZE = 6;
 
-const endTime = (a: Auction) => new Date(a.endAt).getTime();
+const endTime = (a: Auction) =>
+  a.endAt ? new Date(a.endAt).getTime() : Infinity;
 
 export const pickShowcase = (
   auctions: Auction[],
@@ -17,7 +18,7 @@ export const pickShowcase = (
     (a, b) => endTime(a) - endTime(b) || a.id - b.id,
   );
   const mostBids = [...running].sort(
-    (a, b) => b.bids.length - a.bids.length || a.id - b.id,
+    (a, b) => b.bidCount - a.bidCount || a.id - b.id,
   );
   const newest = [...running].sort((a, b) => b.id - a.id);
   const recentlyEnded = [...ended].sort(

@@ -7,7 +7,14 @@ import type {
   Database,
 } from "../../db/types.js";
 
-export type AuctionWithCategory = AuctionRow & { category_slug: string };
+export type AuctionWithCategory = AuctionRow & {
+  category_slug: string;
+};
+
+export type MyBidRow = AuctionWithCategory & {
+  my_best_bid: number | null;
+};
+
 export type ListSort = "end" | "newest" | "priceAsc" | "priceDesc" | "bids";
 
 export interface NewAuctionRecord {
@@ -66,21 +73,29 @@ export interface AuctionsRepository {
   findCategoryBySlug(slug: string): Promise<CategoryRow | undefined>;
   insertAuction(record: NewAuctionRecord): Promise<number>;
   findAuction(id: number): Promise<AuctionWithCategory | undefined>;
+
   listPublic(
     filters: ListFilters,
   ): Promise<{ rows: AuctionWithCategory[]; total: number }>;
+
   listBySeller(sellerId: number): Promise<AuctionWithCategory[]>;
+
+  listWithMyBids(userId: number): Promise<MyBidRow[]>;
+
   listPending(): Promise<PendingRecord[]>;
   listBids(auctionId: number): Promise<BidRecord[]>;
   deleteAuction(id: number): Promise<void>;
+
   saveImage(
     auctionId: number,
     contentType: string,
     data: Buffer,
   ): Promise<void>;
+
   findImage(
     auctionId: number,
   ): Promise<{ contentType: string; data: Buffer } | undefined>;
+
   applyReview(id: number, patch: ReviewPatch): Promise<void>;
 }
 
@@ -135,6 +150,7 @@ export const createAuctionsRepository = (
         })
         .returning("id")
         .executeTakeFirstOrThrow();
+
       return row.id;
     },
 
@@ -149,11 +165,14 @@ export const createAuctionsRepository = (
 
       if (filters.category)
         query = query.where("c.slug", "=", filters.category);
+
       for (const word of filters.words) {
         query = query.where("a.search_text", "like", `%${escapeLike(word)}%`);
       }
+
       if (filters.status === "running")
         query = query.where("a.end_at", ">", filters.now);
+
       if (filters.status === "ended")
         query = query.where("a.end_at", "<=", filters.now);
 
@@ -175,6 +194,20 @@ export const createAuctionsRepository = (
     listBySeller: (sellerId) =>
       withCategory()
         .where("a.seller_id", "=", sellerId)
+        .orderBy("a.id", "desc")
+        .execute(),
+
+    listWithMyBids: (userId) =>
+      db
+        .selectFrom("auctions as a")
+        .innerJoin("categories as c", "c.id", "a.category_id")
+        .innerJoin("bids as b", "b.auction_id", "a.id")
+        .where("b.user_id", "=", userId)
+        .where("b.status", "=", "active")
+        .groupBy(["a.id", "c.slug"])
+        .selectAll("a")
+        .select("c.slug as category_slug")
+        .select((eb) => eb.fn.max("b.amount").as("my_best_bid"))
         .orderBy("a.id", "desc")
         .execute(),
 
@@ -243,6 +276,7 @@ export const createAuctionsRepository = (
               .doUpdateSet({ content_type: contentType, data }),
           )
           .execute();
+
         await trx
           .updateTable("auctions")
           .set({ has_image: true })
@@ -257,6 +291,7 @@ export const createAuctionsRepository = (
         .select(["content_type", "data"])
         .where("auction_id", "=", auctionId)
         .executeTakeFirst();
+
       return row
         ? { contentType: row.content_type, data: row.data }
         : undefined;

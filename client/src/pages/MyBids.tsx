@@ -1,109 +1,139 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CircleDollarSign } from "lucide-react";
+import { listMyBids } from "../api/auctions";
 import AuctionImage from "../components/auction/AuctionImage";
 import CountdownTimer from "../components/auction/CountdownTimer";
-import StatusBadge from "../components/auction/StatusBadge";
+import { ErrorBlock, Loading } from "../components/ui/StatusBlocks";
+import useApi from "../hooks/useApi";
 import useAppContext from "../hooks/useAppContext";
-import {
-  getCurrentPrice,
-  getMyStatus,
-  getMyBestBid,
-  formatToman,
-} from "../utils/auction";
-import type { MyStatus } from "../types";
+import { formatToman } from "../utils/auction";
+import type { MyBidItem, MyStatus } from "../types";
 
-const tabs = [
-  { key: "all", label: "همه" },
-  { key: "leading", label: "در صدر" },
-  { key: "outbid", label: "پیشی گرفته شده" },
-  { key: "won", label: "برنده شدم" },
-];
+const statusMeta: Record<MyStatus, { label: string; cls: string }> = {
+  leading: {
+    label: "بالاترین پیشنهاد با شماست",
+    cls: "bg-success-soft text-success",
+  },
+  outbid: {
+    label: "پیشنهاد بالاتری ثبت شده",
+    cls: "bg-danger-soft text-danger",
+  },
+  won: { label: "برنده شدید", cls: "bg-success-soft text-success" },
+  lost: { label: "برنده نشدید", cls: "bg-line text-muted" },
+};
 
-const match = (tab: string, status: MyStatus) =>
-  tab === "all" ||
-  (tab === "outbid"
-    ? status === "outbid" || status === "lost"
-    : status === tab);
+const tabs: { key: string; label: string; test: (i: MyBidItem) => boolean }[] =
+  [
+    { key: "all", label: "همه", test: () => true },
+    {
+      key: "active",
+      label: "در جریان",
+      test: (i) => i.status === "leading" || i.status === "outbid",
+    },
+    { key: "won", label: "برنده‌شده", test: (i) => i.status === "won" },
+    { key: "lost", label: "برنده‌نشده", test: (i) => i.status === "lost" },
+  ];
 
 export default function MyBids() {
-  const { auctions, user } = useAppContext();
+  const { user } = useAppContext();
   const [tab, setTab] = useState("all");
+  const { data, error, loading, reload } = useApi(
+    async (signal) => (user ? listMyBids(signal) : []),
+    [user?.email],
+  );
 
-  if (!user)
+  if (!user) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface py-16 text-center">
-        <CircleDollarSign size={40} className="text-muted" />
-        <p className="text-muted">برای مشاهده‌ی پیشنهادهای خود، ابتدا وارد حساب کاربری شوید.</p>
+      <div className="space-y-3 rounded-2xl border border-line bg-surface py-16 text-center">
+        <p className="text-muted">
+          برای دیدن پیشنهادهای خود وارد حساب کاربری شوید.
+        </p>
         <Link
           to="/login"
           state={{ from: "/my-bids" }}
-          className="rounded-xl bg-btn px-6 py-2.5 font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
+          className="font-bold text-primary hover:underline"
         >
-          ورود
+          ورود به حساب
         </Link>
       </div>
     );
+  }
 
-  const mine = auctions.flatMap((a) => {
-    const status = getMyStatus(a);
-    return status ? [{ a, status }] : [];
-  });
-  const list = mine.filter((x) => match(tab, x.status));
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorBlock error={error} onRetry={reload} />;
+
+  const items = data ?? [];
+  const test = tabs.find((t) => t.key === tab)!.test;
+  const list = items.filter(test);
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2 overflow-x-auto">
-        {tabs.map((t) => {
-          const count = mine.filter((x) => match(t.key, x.status)).length;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm transition-colors ${
-                tab === t.key
-                  ? "border-transparent bg-primary-soft font-bold text-primary"
-                  : "border-line bg-surface hover:bg-hover active:bg-primary-soft"
-              }`}
-            >
-              {t.label} ({count.toLocaleString("fa-IR")})
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            aria-pressed={tab === t.key}
+            className={`rounded-full border px-4 py-2 text-sm transition-colors ${
+              tab === t.key
+                ? "border-transparent bg-primary-soft font-bold text-primary"
+                : "border-line bg-surface hover:bg-hover active:bg-primary-soft"
+            }`}
+          >
+            {t.label} ({items.filter(t.test).length.toLocaleString("fa-IR")})
+          </button>
+        ))}
       </div>
 
       {list.length === 0 ? (
-        <p className="py-10 text-center text-muted">
-          پیشنهادی در این بخش ندارید.
-        </p>
+        <div className="space-y-3 rounded-2xl border border-line bg-surface py-16 text-center">
+          <p className="text-muted">در این بخش پیشنهادی ندارید.</p>
+          <Link
+            to="/auctions"
+            className="font-bold text-primary hover:underline"
+          >
+            مشاهده‌ی مزایده‌ها
+          </Link>
+        </div>
       ) : (
         <div className="space-y-3">
-          {list.map(({ a, status }) => (
-            <Link
-              key={a.id}
-              to={`/auction/${a.id}`}
-              className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-3 transition-colors hover:bg-hover"
-            >
-              <AuctionImage
-                src={a.image}
-                alt={a.title}
-                className="h-20 w-20 shrink-0 rounded-xl"
-              />
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="truncate font-bold">{a.title}</p>
-                <p className="text-sm">
-                  پیشنهاد من: {formatToman(getMyBestBid(a))}
-                </p>
-                <p className="text-sm text-muted">
-                  قیمت فعلی: {formatToman(getCurrentPrice(a))}
-                </p>
-              </div>
-              <div className="flex flex-col items-end gap-2">
-                <StatusBadge status={status} />
-                <CountdownTimer endAt={a.endAt} />
-              </div>
-            </Link>
-          ))}
+          {list.map((item) => {
+            const meta = statusMeta[item.status];
+            const running =
+              item.status === "leading" || item.status === "outbid";
+            return (
+              <Link
+                key={item.id}
+                to={`/auction/${item.id}`}
+                className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-surface p-3 transition-colors hover:bg-hover"
+              >
+                <AuctionImage
+                  src={item.image}
+                  alt={item.title}
+                  className="h-20 w-20 shrink-0 rounded-xl"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="truncate font-bold">{item.title}</p>
+                  <p className="text-sm text-muted">
+                    بالاترین پیشنهاد شما: {formatToman(item.myBestBid)}
+                  </p>
+                  <p className="text-sm">
+                    قیمت فعلی: {formatToman(item.currentPrice)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-bold ${meta.cls}`}
+                  >
+                    {meta.label}
+                  </span>
+                  {running && item.endAt && (
+                    <CountdownTimer endAt={item.endAt} />
+                  )}
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

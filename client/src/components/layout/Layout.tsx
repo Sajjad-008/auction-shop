@@ -3,7 +3,6 @@ import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "../sidebar/Sidebar";
 import Navbar from "./Navbar";
 import { categories } from "../../data/categories";
-import { getMyStatus, isEnded } from "../../utils/auction";
 import type { AppContext } from "../../types";
 
 interface Props extends AppContext {
@@ -18,24 +17,14 @@ export default function Layout({
   onToggleTheme,
   ...context
 }: Props) {
-  const { auctions, user, favorites, notifications } = context;
+  const { user, favorites, notifications } = context;
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const counts: Record<string, number> = {
-    active: auctions.filter((a) => !isEnded(a)).length,
-    myBids: user ? auctions.filter((a) => getMyStatus(a)).length : 0,
-    favorites: user
-      ? auctions.filter((a) => favorites.includes(a.id)).length
-      : 0,
+    favorites: user ? favorites.length : 0,
     notifications: user ? notifications.unread : 0,
-    sellerAuctions: user
-      ? auctions.filter((a) => a.sellerEmail === user.email).length
-      : 0,
   };
-  categories.forEach((c) => {
-    counts[c.key] = auctions.filter((a) => a.category === c.key).length;
-  });
 
   let title = "همه مزایده‌ها";
   if (pathname === "/seller") title = "داشبورد فروشنده";

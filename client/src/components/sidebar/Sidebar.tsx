@@ -11,6 +11,7 @@ import {
   List,
   LogOut,
   Package,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -68,6 +69,7 @@ export default function Sidebar({
   onClose,
 }: Props) {
   const isSeller = user?.role === "seller";
+  const isAdmin = user?.role === "admin";
   const navigate = useNavigate();
 
   return (
@@ -104,7 +106,39 @@ export default function Sidebar({
           </button>
         </div>
 
-        {isSeller ? (
+        {isAdmin ? (
+          <>
+            <p className="px-3 pt-2 text-xs font-bold text-muted">پنل مدیریت</p>
+            <Item
+              to="/admin"
+              end
+              icon={ShieldCheck}
+              label="بررسی مزایده‌ها"
+              onClick={onClose}
+            />
+
+            <p className="px-3 pt-4 text-xs font-bold text-muted">عمومی</p>
+            <Item
+              to="/auctions"
+              icon={House}
+              label="مشاهده‌ی سایت"
+              onClick={onClose}
+            />
+            <Item
+              to="/notifications"
+              icon={Bell}
+              label="اعلان‌ها"
+              count={counts.notifications}
+              onClick={onClose}
+            />
+            <Item
+              to="/support"
+              icon={LifeBuoy}
+              label="پشتیبانی"
+              onClick={onClose}
+            />
+          </>
+        ) : isSeller ? (
           <>
             <p className="px-3 pt-2 text-xs font-bold text-muted">
               پنل فروشنده

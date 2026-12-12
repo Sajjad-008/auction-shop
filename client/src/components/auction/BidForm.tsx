@@ -1,36 +1,45 @@
 import { useState } from "react";
 import type { ChangeEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { placeBid } from "../../api/auctions";
+import { ApiError } from "../../api/client";
 import useAppContext from "../../hooks/useAppContext";
-import {
-  getMinNextBid,
-  isEnded,
-  formatToman,
-  toEnglishDigits,
-} from "../../utils/auction";
-import type { Auction, BidResult } from "../../types";
+import { formatToman, isEnded, toEnglishDigits } from "../../utils/auction";
+import { newIdempotencyKey } from "../../utils/idempotency";
+import type { AuctionDetail } from "../../types";
 
 interface Props {
-  auction: Auction;
-  onBid: (id: number, amount: number) => BidResult;
+  auction: AuctionDetail;
+  onPlaced: () => void;
 }
 
-export default function BidForm({ auction, onBid }: Props) {
-  const { user } = useAppContext();
+interface Feedback {
+  ok: boolean;
+  message: string;
+}
+
+const GENERIC_ERROR = "خطایی رخ داد. لطفاً دوباره تلاش کنید.";
+
+export default function BidForm({ auction, onPlaced }: Props) {
+  const { user, notify } = useAppContext();
   const { pathname } = useLocation();
   const [value, setValue] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const [feedback, setFeedback] = useState<BidResult | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [key, setKey] = useState<string | null>(null);
 
   const ended = isEnded(auction);
-  const min = getMinNextBid(auction);
+  const min = auction.minNextBid;
   const amount = value ? Number(value) : 0;
 
   if (!user && !ended)
     return (
       <div className="space-y-3">
         <div className="rounded-xl border border-line bg-bg p-4 text-sm">
-          <p className="font-medium">برای ثبت پیشنهاد باید وارد حساب کاربری خود شوید.</p>
+          <p className="font-medium">
+            برای ثبت پیشنهاد باید وارد حساب کاربری خود شوید.
+          </p>
           <p className="mt-1 text-xs text-muted">
             حداقل پیشنهاد بعدی: {formatToman(min)}
           </p>
@@ -54,46 +63,86 @@ export default function BidForm({ auction, onBid }: Props) {
         </p>
       </div>
     );
-  if (user?.role === "seller" && !ended)
+
+  if (user && user.role !== "buyer" && !ended)
     return (
       <div className="rounded-xl border border-line bg-bg p-4 text-sm">
-        <p className="font-medium">حساب فروشنده امکان ثبت پیشنهاد ندارد.</p>
+        <p className="font-medium">
+          تنها حساب خریدار می‌تواند پیشنهاد ثبت کند.
+        </p>
         <p className="mt-1 text-xs text-muted">
           برای ثبت پیشنهاد، با حساب خریدار وارد شوید.
         </p>
       </div>
     );
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setValue(toEnglishDigits(e.target.value));
+
+  const resetConfirmation = () => {
     setConfirming(false);
+    setKey(null);
+  };
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setValue(toEnglishDigits(e.target.value).slice(0, 12));
+    resetConfirmation();
     setFeedback(null);
   };
 
   const ask = () => {
-    if (!amount)
-      return setFeedback({ ok: false, message: "مبلغ پیشنهاد خود را وارد کنید." });
-    if (amount < min)
-      return setFeedback({
+    if (!amount) {
+      setFeedback({ ok: false, message: "مبلغ پیشنهاد را وارد کنید." });
+      return;
+    }
+    if (amount < min) {
+      setFeedback({
         ok: false,
         message: `حداقل پیشنهاد ${formatToman(min)} است.`,
       });
+      return;
+    }
     setFeedback(null);
+    setKey(newIdempotencyKey());
     setConfirming(true);
   };
 
-  const submit = () => {
-    const result = onBid(auction.id, amount);
-    setFeedback(result);
-    setConfirming(false);
-    if (result.ok) setValue("");
+  const submit = async () => {
+    if (submitting || !key) return;
+    setSubmitting(true);
+    try {
+      const receipt = await placeBid(auction.id, amount, key);
+      setFeedback({ ok: true, message: "پیشنهاد شما ثبت شد." });
+      notify({
+        type: "bid",
+        title: "پیشنهاد شما ثبت شد",
+        text: `پیشنهاد ${formatToman(receipt.bid.amount)} برای «${auction.title}» ثبت شد.`,
+        link: `/auction/${auction.id}`,
+      });
+      setValue("");
+      resetConfirmation();
+      onPlaced();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setFeedback({ ok: false, message: error.message });
+
+        if (error.code !== "NETWORK_ERROR") {
+          resetConfirmation();
+          onPlaced();
+        }
+      } else {
+        setFeedback({ ok: false, message: GENERIC_ERROR });
+        resetConfirmation();
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="space-y-3">
-      <label className="block text-sm font-medium">
+      <label htmlFor="bid-amount" className="block text-sm font-medium">
         مبلغ پیشنهاد شما (تومان)
       </label>
       <input
+        id="bid-amount"
         type="text"
         inputMode="numeric"
         disabled={ended}
@@ -112,7 +161,7 @@ export default function BidForm({ auction, onBid }: Props) {
             onClick={() => {
               setValue(String(min));
               setFeedback(null);
-              setConfirming(false);
+              resetConfirmation();
             }}
             className="font-medium text-primary hover:underline"
           >
@@ -123,7 +172,7 @@ export default function BidForm({ auction, onBid }: Props) {
 
       {feedback && (
         <p
-          role="status"
+          role={feedback.ok ? "status" : "alert"}
           className={`rounded-xl px-4 py-3 text-sm font-medium ${
             feedback.ok
               ? "bg-success-soft text-success"
@@ -137,19 +186,24 @@ export default function BidForm({ auction, onBid }: Props) {
       {confirming ? (
         <div className="space-y-2 rounded-xl border border-line p-3">
           <p className="text-sm">
-            پیشنهاد <b>{formatToman(amount)}</b> ثبت بشه؟ بعد از ثبت قابل
-            پس‌گرفتن نیست.
+            پیشنهاد <b>{formatToman(amount)}</b> ثبت شود؟ پس از ثبت، امکان
+            بازگرداندن آن وجود ندارد.
           </p>
           <div className="flex gap-2">
             <button
               onClick={submit}
-              className="flex-1 rounded-xl bg-btn py-2.5 font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
+              disabled={submitting}
+              className="flex-1 rounded-xl bg-btn py-2.5 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:opacity-60"
             >
-              تأیید
+              {submitting ? "در حال ثبت..." : "تأیید"}
             </button>
             <button
-              onClick={() => setConfirming(false)}
-              className="flex-1 rounded-xl border border-line py-2.5 font-medium transition-colors hover:bg-hover active:bg-primary-soft"
+              onClick={() => {
+                resetConfirmation();
+                setFeedback(null);
+              }}
+              disabled={submitting}
+              className="flex-1 rounded-xl border border-line py-2.5 font-medium transition-colors enabled:hover:bg-hover enabled:active:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-60"
             >
               انصراف
             </button>

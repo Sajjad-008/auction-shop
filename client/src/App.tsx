@@ -19,10 +19,8 @@ import SellerDashboard from "./pages/seller/SellerDashboard";
 import SellerAuctions from "./pages/seller/SellerAuctions";
 import NewAuction from "./pages/seller/NewAuction";
 import useTheme from "./hooks/useTheme";
-import { initialAuctions } from "./data/auctions";
 import { initialNotifications } from "./data/notifications";
 import { autoReplies } from "./data/ticketCategories";
-import { getMinNextBid, isEnded, formatToman, ME } from "./utils/auction";
 import { faNum } from "./utils/ticket";
 import AdminHome from "./pages/admin/AdminHome";
 import NotFound from "./pages/NotFound";
@@ -38,9 +36,6 @@ import type { RegisterInput } from "./api/auth";
 
 import type {
   AppNotification,
-  Auction,
-  BidResult,
-  NewAuctionInput,
   NewTicketInput,
   NotificationsApi,
   Ticket,
@@ -74,11 +69,6 @@ const save = (key: string, value: unknown): void => {
 const msgId = () => `m${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
 
 export default function App() {
-  const [auctions, setAuctions] = useState<Auction[]>(() => [
-    ...load<Auction[]>("userAuctions", []),
-    ...initialAuctions,
-  ]);
-
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
@@ -99,15 +89,6 @@ export default function App() {
   useEffect(() => save("favorites", favorites), [favorites]);
   useEffect(() => save("notifications", items), [items]);
   useEffect(() => save("tickets", ticketItems), [ticketItems]);
-
-  useEffect(
-    () =>
-      save(
-        "userAuctions",
-        auctions.filter((a) => a.sellerEmail),
-      ),
-    [auctions],
-  );
 
   // دریافت وضعیت نشست کاربر از سرور
   useEffect(() => {
@@ -307,119 +288,6 @@ export default function App() {
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
 
-  const placeBid = (id: number, amount: number): BidResult => {
-    if (!user)
-      return {
-        ok: false,
-        message: "برای ثبت پیشنهاد، ابتدا وارد حساب کاربری شوید.",
-      };
-
-    if (user.role === "seller")
-      return {
-        ok: false,
-        message:
-          "حساب فروشنده امکان ثبت پیشنهاد ندارد. با حساب خریدار وارد شوید.",
-      };
-
-    const a = auctions.find((x) => x.id === id);
-
-    if (!a) return { ok: false, message: "مزایده یافت نشد." };
-
-    if (isEnded(a))
-      return { ok: false, message: "این مزایده پایان یافته است." };
-
-    if (a.bids[0]?.user === ME)
-      return {
-        ok: false,
-        message:
-          "آخرین پیشنهاد متعلق به شماست. لطفاً تا ثبت پیشنهاد بعدی منتظر بمانید.",
-      };
-
-    const min = getMinNextBid(a);
-
-    if (amount < min)
-      return {
-        ok: false,
-        message: `حداقل پیشنهاد ${formatToman(min)} است.`,
-      };
-
-    setAuctions((prev) =>
-      prev.map((x) =>
-        x.id === id
-          ? {
-              ...x,
-              bids: [
-                { user: ME, amount, at: new Date().toISOString() },
-                ...x.bids,
-              ],
-            }
-          : x,
-      ),
-    );
-
-    addNotification({
-      type: "bid",
-      title: "پیشنهاد شما ثبت شد",
-      text: `پیشنهاد ${formatToman(amount)} برای «${a.title}» ثبت شد.`,
-      link: `/auction/${id}`,
-    });
-
-    return { ok: true, message: "پیشنهاد شما ثبت شد." };
-  };
-
-  const createAuction = (input: NewAuctionInput): number => {
-    const id = auctions.reduce((m, a) => Math.max(m, a.id), 0) + 1;
-
-    const auction: Auction = {
-      id,
-      category: input.category,
-      title: input.title,
-      image: input.image,
-      description: input.description,
-      startPrice: input.startPrice,
-      bidStep: input.bidStep,
-      endAt: new Date(
-        Date.now() + input.durationMinutes * 60 * 1000,
-      ).toISOString(),
-      bids: [],
-      sellerEmail: user?.email,
-    };
-
-    setAuctions((prev) => [auction, ...prev]);
-
-    addNotification({
-      type: "system",
-      title: "مزایده منتشر شد",
-      text: `مزایده‌ی «${input.title}» منتشر شد.`,
-      link: `/auction/${id}`,
-    });
-
-    return id;
-  };
-
-  const deleteAuction = (id: number): BidResult => {
-    const a = auctions.find((x) => x.id === id);
-
-    if (!a || a.sellerEmail !== user?.email)
-      return {
-        ok: false,
-        message: "تنها صاحب مزایده می‌تواند آن را حذف کند.",
-      };
-
-    if (a.bids.length > 0)
-      return {
-        ok: false,
-        message: "مزایده‌ای که پیشنهاد دارد قابل حذف نیست.",
-      };
-
-    setAuctions((prev) => prev.filter((x) => x.id !== id));
-
-    return {
-      ok: true,
-      message: `مزایده‌ی «${a.title}» حذف شد.`,
-    };
-  };
-
   const themeProps = {
     dark,
     onToggleTheme: toggleTheme,
@@ -439,10 +307,7 @@ export default function App() {
 
   return (
     <Routes>
-      <Route
-        path="/"
-        element={<Landing auctions={auctions} user={user} {...themeProps} />}
-      />
+      <Route path="/" element={<Landing user={user} {...themeProps} />} />
 
       <Route
         path="/login"
@@ -457,16 +322,13 @@ export default function App() {
       <Route
         element={
           <Layout
-            auctions={auctions}
-            placeBid={placeBid}
-            createAuction={createAuction}
-            deleteAuction={deleteAuction}
             user={user}
             favorites={favorites}
             toggleFavorite={toggleFavorite}
             notifications={notifications}
             tickets={tickets}
             onLogout={logout}
+            notify={addNotification}
             {...themeProps}
           />
         }

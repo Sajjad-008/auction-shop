@@ -1,21 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { pickShowcase } from "./showcase";
-import { NOW, makeAuction, makeBid, minutesFromNow } from "../test/fixtures";
+import { NOW, makeAuction, minutesFromNow } from "../test/fixtures";
 import type { Auction } from "../types";
 
 const now = NOW.getTime();
 
 const auction = (id: number, minutes: number, bidCount = 0): Auction =>
-  makeAuction({
-    id,
-    endAt: minutesFromNow(minutes),
-    bids: Array.from({ length: bidCount }, (_, i) =>
-      makeBid("ک***ی", 1_100_000 + i * 100_000, i + 1),
-    ),
-  });
+  makeAuction({ id, endAt: minutesFromNow(minutes), bidCount });
 
 const ids = (list: Auction[]) => list.map((a) => a.id);
-const isEnded = (a: Auction) => new Date(a.endAt).getTime() <= now;
+const isEnded = (a: Auction) => new Date(a.endAt ?? 0).getTime() <= now;
 
 describe("pickShowcase", () => {
   it("returns an empty list when there are no auctions", () => {

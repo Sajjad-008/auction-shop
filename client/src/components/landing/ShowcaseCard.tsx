@@ -46,10 +46,12 @@ export default function ShowcaseCard({ auction, state }: Props) {
               {formatToman(getCurrentPrice(auction))}
             </p>
           </div>
-          {!ended && <CountdownTimer endAt={auction.endAt} />}
+          {!ended && auction.endAt && (
+            <CountdownTimer endAt={auction.endAt} />
+          )}{" "}
         </div>
         <p className="text-xs text-muted">
-          {auction.bids.length.toLocaleString("fa-IR")} پیشنهاد ثبت شده
+          {auction.bidCount.toLocaleString("fa-IR")} پیشنهاد ثبت شده{" "}
         </p>
       </div>
     </Link>

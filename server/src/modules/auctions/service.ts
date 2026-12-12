@@ -7,6 +7,7 @@ import type {
 import { normalizeText } from "../moderation/normalize.js";
 import { detectImageType } from "./imageType.js";
 import { maskName } from "./mask.js";
+import { computeMyStatus } from "./status.js";
 import type { AuctionsRepository, AuctionWithCategory } from "./repository.js";
 import type {
   CreateAuctionInput,
@@ -87,7 +88,6 @@ export const createAuctionsService = (
         description: input.description,
       });
     } catch {
-      // خطای سرویس بررسی هرگز به تأیید خودکار منجر نمی‌شود
       return {
         outcome: "needs_review",
         reason: messages.moderationUnavailable,
@@ -99,6 +99,7 @@ export const createAuctionsService = (
     async listCategories() {
       const rows = await repo.listCategories();
       const slugById = new Map(rows.map((row) => [row.id, row.slug]));
+
       return rows.map((row) => ({
         slug: row.slug,
         name: row.name,
@@ -112,6 +113,7 @@ export const createAuctionsService = (
       input: CreateAuctionInput,
     ): Promise<AuctionSummary> {
       const category = await repo.findCategoryBySlug(input.category);
+
       if (!category) {
         throw new AppError(422, "VALIDATION_ERROR", messages.validation, {
           category: messages.categoryUnknown,
@@ -152,6 +154,7 @@ export const createAuctionsService = (
         .split(" ")
         .filter(Boolean)
         .slice(0, 8);
+
       const { rows, total } = await repo.listPublic({
         category: query.category,
         words,
@@ -161,6 +164,7 @@ export const createAuctionsService = (
         pageSize: query.pageSize,
         now: now(),
       });
+
       return {
         items: rows.map(toSummary),
         page: query.page,
@@ -176,6 +180,9 @@ export const createAuctionsService = (
       const bids = await repo.listBids(id);
       const isOwner = viewer?.id === a.seller_id;
       const seesReason = isOwner || viewer?.role === "admin";
+      const ended = a.end_at !== null && a.end_at.getTime() <= now().getTime();
+      const hasBid =
+        viewer !== undefined && bids.some((bid) => bid.userId === viewer.id);
 
       return {
         ...toSummary(a),
@@ -184,6 +191,12 @@ export const createAuctionsService = (
           a.highest_bid === null ? a.start_price : a.highest_bid + a.bid_step,
         isOwner,
         reviewReason: seesReason ? a.review_reason : null,
+        myStatus: hasBid
+          ? computeMyStatus({
+              isHighest: a.highest_bidder_id === viewer?.id,
+              ended,
+            })
+          : null,
         bids: bids.map((bid) => ({
           user: maskName(bid.userName),
           amount: bid.amount,
@@ -196,8 +209,10 @@ export const createAuctionsService = (
     async getImage(id: number, viewer?: PublicUser) {
       const a = await repo.findAuction(id);
       if (!a || !a.has_image || !canView(a, viewer)) throw notFound();
+
       const image = await repo.findImage(id);
       if (!image) throw notFound();
+
       return { ...image, isPublic: a.status === "running" };
     },
 
@@ -207,29 +222,49 @@ export const createAuctionsService = (
       data: Buffer,
     ): Promise<void> {
       await mustOwn(id, seller);
+
       const type = detectImageType(data);
       if (!type)
         throw new AppError(415, "INVALID_IMAGE", messages.invalidImage);
+
       await repo.saveImage(id, type, data);
     },
 
     async listMine(seller: PublicUser) {
       const rows = await repo.listBySeller(seller.id);
+
       return rows.map((a) => ({
         ...toSummary(a),
         reviewReason: a.review_reason,
       }));
     },
 
+    async listMyBids(user: PublicUser) {
+      const rows = await repo.listWithMyBids(user.id);
+      const current = now().getTime();
+
+      return rows.map((a) => ({
+        ...toSummary(a),
+        myBestBid: a.my_best_bid ?? 0,
+        status: computeMyStatus({
+          isHighest: a.highest_bidder_id === user.id,
+          ended: a.end_at !== null && a.end_at.getTime() <= current,
+        }),
+      }));
+    },
+
     async remove(id: number, seller: PublicUser): Promise<void> {
       const a = await mustOwn(id, seller);
+
       if (a.bid_count > 0)
         throw new AppError(409, "AUCTION_HAS_BIDS", messages.auctionHasBids);
+
       await repo.deleteAuction(id);
     },
 
     async listPending() {
       const rows = await repo.listPending();
+
       return rows.map((row) => ({
         id: row.id,
         title: row.title,
@@ -246,11 +281,13 @@ export const createAuctionsService = (
       input: DecisionInput,
     ): Promise<AuctionSummary> {
       const a = await mustFind(id);
+
       if (a.status !== "pending_review" && a.status !== "rejected") {
         throw new AppError(409, "INVALID_STATE", messages.invalidState);
       }
 
       const current = now();
+
       if (input.decision === "approve") {
         await repo.applyReview(id, {
           status: "running",
@@ -270,6 +307,7 @@ export const createAuctionsService = (
           endAt: null,
         });
       }
+
       return toSummary(await mustFind(id));
     },
   };

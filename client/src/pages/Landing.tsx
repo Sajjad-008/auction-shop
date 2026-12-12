@@ -24,14 +24,15 @@ import Faq from "../components/landing/Faq";
 import GithubIcon from "../components/ui/GithubIcon";
 import { categories } from "../data/categories";
 import { partners } from "../data/partners";
+import { listAuctions } from "../api/auctions";
+import useApi from "../hooks/useApi";
 import { formatToman, getCurrentPrice, isEnded } from "../utils/auction";
 import { panelPath } from "../utils/paths";
-import type { Auction, User } from "../types";
+import type { User } from "../types";
 import HeroAnimation from "../components/landing/HeroAnimation";
 import LandingShowcase from "../components/landing/LandingShowcase";
 
 interface Props {
-  auctions: Auction[];
   user: User | null;
   dark: boolean;
   onToggleTheme: () => void;
@@ -99,22 +100,26 @@ function SectionHead({ title, text }: { title: string; text?: string }) {
   );
 }
 
-export default function Landing({
-  auctions,
-  user,
-  dark,
-  onToggleTheme,
-}: Props) {
+export default function Landing({ user, dark, onToggleTheme }: Props) {
+  const { data } = useApi(
+    (signal) => listAuctions({ pageSize: 50, sort: "end" }, signal),
+    [],
+  );
+
+  const auctions = data?.items ?? [];
+
   const active = auctions.filter((a) => !isEnded(a));
+
   const featured = [...active].sort(
-    (a, b) => new Date(a.endAt).getTime() - new Date(b.endAt).getTime(),
+    (a, b) =>
+      new Date(a.endAt ?? 0).getTime() - new Date(b.endAt ?? 0).getTime(),
   )[0];
 
   const stats = [
     { value: active.length, label: "مزایده‌ی فعال" },
     { value: auctions.length, label: "مزایده‌ی ثبت‌شده" },
     {
-      value: auctions.reduce((sum, a) => sum + a.bids.length, 0),
+      value: auctions.reduce((sum, a) => sum + a.bidCount, 0),
       label: "پیشنهاد ثبت‌شده",
     },
     { value: categories.length, label: "دسته‌بندی" },
@@ -264,13 +269,17 @@ export default function Landing({
                       {formatToman(getCurrentPrice(featured))}
                     </p>
                   </div>
-                  <CountdownTimer endAt={featured.endAt} />
+                  {featured.endAt && (
+                    <CountdownTimer endAt={featured.endAt} />
+                  )}{" "}
                 </div>
               </div>
             </Link>
           )}
         </section>
+
         <LandingShowcase auctions={auctions} />
+
         <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-12">
           <SectionHead
             title="چگونه کار می‌کند؟"

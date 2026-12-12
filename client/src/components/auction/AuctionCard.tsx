@@ -37,11 +37,11 @@ export default function AuctionCard({ auction }: { auction: Auction }) {
               {formatToman(getCurrentPrice(auction))}
             </p>
           </div>
-          <CountdownTimer endAt={auction.endAt} />
+          {auction.endAt && <CountdownTimer endAt={auction.endAt} />}
         </div>
 
         <p className="text-sm text-muted">
-          {auction.bids.length.toLocaleString("fa-IR")} پیشنهاد ثبت شده
+          {auction.bidCount.toLocaleString("fa-IR")} پیشنهاد ثبت شده
         </p>
 
         {ended ? (

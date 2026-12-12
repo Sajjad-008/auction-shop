@@ -1,15 +1,12 @@
-import type { Auction, MyStatus } from "../types";
+import type { Auction } from "../types";
 
-export const ME = "من";
+export const getCurrentPrice = (a: Pick<Auction, "currentPrice">): number =>
+  a.currentPrice;
 
-export const getCurrentPrice = (a: Auction): number =>
-  a.bids.length ? a.bids[0].amount : a.startPrice;
-
-export const getMinNextBid = (a: Auction): number =>
-  a.bids.length ? a.bids[0].amount + a.bidStep : a.startPrice;
-
-export const isEnded = (a: Auction): boolean =>
-  new Date(a.endAt).getTime() <= Date.now();
+export const isEnded = (
+  a: Pick<Auction, "endAt">,
+  now: number = Date.now(),
+): boolean => a.endAt !== null && new Date(a.endAt).getTime() <= now;
 
 export const formatToman = (n: number): string =>
   `${n.toLocaleString("fa-IR")} تومان`;
@@ -28,13 +25,3 @@ export const timeAgo = (iso: string): string => {
   if (hours < 24) return `${hours.toLocaleString("fa-IR")} ساعت پیش`;
   return `${Math.floor(hours / 24).toLocaleString("fa-IR")} روز پیش`;
 };
-
-export const getMyStatus = (a: Auction): MyStatus | null => {
-  if (!a.bids.some((b) => b.user === ME)) return null;
-  const top = a.bids[0].user === ME;
-  if (isEnded(a)) return top ? "won" : "lost";
-  return top ? "leading" : "outbid";
-};
-
-export const getMyBestBid = (a: Auction): number =>
-  Math.max(...a.bids.filter((b) => b.user === ME).map((b) => b.amount));

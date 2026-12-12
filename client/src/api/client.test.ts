@@ -122,4 +122,12 @@ describe("apiFetch", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 0, code: "NETWORK_ERROR" });
   });
+  it("sends a raw blob with its own content type", async () => {
+    const fn = mockFetch(reply(204));
+    const blob = new Blob(["x"], { type: "image/png" });
+    await apiFetch("/x", { method: "PUT", rawBody: blob });
+    const init = fn.mock.calls[0][1];
+    expect(init?.body).toBe(blob);
+    expect(init?.headers).toMatchObject({ "Content-Type": "image/png" });
+  });
 });

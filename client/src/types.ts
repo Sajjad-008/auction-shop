@@ -7,51 +7,70 @@ export type CategoryKey =
 
 export type Role = "buyer" | "seller" | "admin";
 
-export interface Bid {
-  user: string;
-  amount: number;
-  at: string;
-}
-
-export interface Auction {
-  id: number;
-  category: CategoryKey;
-  title: string;
-  image: string;
-  description: string;
-  startPrice: number;
-  bidStep: number;
-  endAt: string;
-  bids: Bid[];
-  sellerEmail?: string;
-}
-
 export interface User {
   name: string;
   email: string;
   role: Role;
 }
 
-export interface Account {
-  name: string;
-  role: Role;
+export type AuctionStatus = "pending_review" | "rejected" | "running";
+export type MyStatus = "leading" | "outbid" | "won" | "lost";
+
+export interface Auction {
+  id: number;
+  title: string;
+  category: string;
+  image: string | null;
+  startPrice: number;
+  bidStep: number;
+  currentPrice: number;
+  bidCount: number;
+  endAt: string | null;
+  status: AuctionStatus;
+  createdAt: string;
+}
+
+export interface Bid {
+  user: string;
+  amount: number;
+  at: string;
+  mine: boolean;
+}
+
+export interface AuctionDetail extends Auction {
+  description: string;
+  minNextBid: number;
+  isOwner: boolean;
+  reviewReason: string | null;
+  myStatus: MyStatus | null;
+  bids: Bid[];
+}
+
+export interface MyBidItem extends Omit<Auction, "status"> {
+  status: MyStatus;
+  myBestBid: number;
+}
+
+export interface SellerAuction extends Auction {
+  reviewReason: string | null;
+}
+
+export interface PendingAuction {
+  id: number;
+  title: string;
+  description: string;
+  category: string;
+  sellerName: string;
+  createdAt: string;
 }
 
 export interface NewAuctionInput {
   title: string;
-  category: CategoryKey;
+  category: string;
   description: string;
   startPrice: number;
   bidStep: number;
   durationMinutes: number;
-  image: string;
-}
-
-export type MyStatus = "leading" | "outbid" | "won" | "lost";
-
-export interface BidResult {
-  ok: boolean;
-  message: string;
 }
 
 export type NotificationType =
@@ -71,6 +90,13 @@ export interface AppNotification {
   read: boolean;
   link: string | null;
 }
+
+export type NewNotification = Pick<
+  AppNotification,
+  "type" | "title" | "text"
+> & {
+  link?: string | null;
+};
 
 export interface NotificationsApi {
   items: AppNotification[];
@@ -121,15 +147,12 @@ export interface TicketsApi {
 }
 
 export interface AppContext {
-  auctions: Auction[];
-  placeBid: (id: number, amount: number) => BidResult;
-  createAuction: (input: NewAuctionInput) => number;
-  deleteAuction: (id: number) => BidResult;
   user: User | null;
   favorites: number[];
   toggleFavorite: (id: number) => void;
   notifications: NotificationsApi;
   tickets: TicketsApi;
+  notify: (notification: NewNotification) => void;
 }
 
 export interface Option<K extends string = string> {

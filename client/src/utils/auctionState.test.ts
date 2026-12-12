@@ -45,4 +45,12 @@ describe("getAuctionState", () => {
   it('defines "soon" as two hours', () => {
     expect(ENDING_SOON_MS).toBe(2 * 60 * 60 * 1000);
   });
+  it("treats an auction without an end time as running", () => {
+    expect(
+      getAuctionState(
+        makeAuction({ endAt: null, status: "pending_review" }),
+        now,
+      ),
+    ).toBe("running");
+  });
 });
