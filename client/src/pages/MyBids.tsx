@@ -18,8 +18,14 @@ const statusMeta: Record<MyStatus, { label: string; cls: string }> = {
     label: "پیشنهاد بالاتری ثبت شده",
     cls: "bg-danger-soft text-danger",
   },
-  won: { label: "برنده شدید", cls: "bg-success-soft text-success" },
-  lost: { label: "برنده نشدید", cls: "bg-line text-muted" },
+  won: {
+    label: "برنده شدید",
+    cls: "bg-success-soft text-success",
+  },
+  lost: {
+    label: "برنده نشدید",
+    cls: "bg-line text-muted",
+  },
 };
 
 const tabs: { key: string; label: string; test: (i: MyBidItem) => boolean }[] =
@@ -101,6 +107,7 @@ export default function MyBids() {
             const meta = statusMeta[item.status];
             const running =
               item.status === "leading" || item.status === "outbid";
+
             return (
               <Link
                 key={item.id}
@@ -112,6 +119,7 @@ export default function MyBids() {
                   alt={item.title}
                   className="h-20 w-20 shrink-0 rounded-xl"
                 />
+
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="truncate font-bold">{item.title}</p>
                   <p className="text-sm text-muted">
@@ -120,13 +128,21 @@ export default function MyBids() {
                   <p className="text-sm">
                     قیمت فعلی: {formatToman(item.currentPrice)}
                   </p>
+
+                  {item.status === "won" && (
+                    <p className="text-xs font-bold text-primary">
+                      برای تکمیل خرید به «خریدهای من» بروید.
+                    </p>
+                  )}
                 </div>
+
                 <div className="flex items-center gap-3">
                   <span
                     className={`rounded-full px-3 py-1 text-xs font-bold ${meta.cls}`}
                   >
                     {meta.label}
                   </span>
+
                   {running && item.endAt && (
                     <CountdownTimer endAt={item.endAt} />
                   )}

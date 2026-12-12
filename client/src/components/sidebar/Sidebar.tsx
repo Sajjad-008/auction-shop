@@ -11,6 +11,7 @@ import {
   List,
   LogOut,
   Package,
+  Truck,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -158,6 +159,12 @@ export default function Sidebar({
               onClick={onClose}
             />
             <Item
+              to="/seller/orders"
+              icon={Truck}
+              label="سفارش‌ها"
+              onClick={onClose}
+            />
+            <Item
               to="/seller/new"
               icon={CirclePlus}
               label="ساخت مزایده"
@@ -206,6 +213,12 @@ export default function Sidebar({
               icon={CircleDollarSign}
               label="پیشنهادهای من"
               count={counts.myBids}
+              onClick={onClose}
+            />
+            <Item
+              to="/settlements"
+              icon={Package}
+              label="خریدهای من"
               onClick={onClose}
             />
             <Item

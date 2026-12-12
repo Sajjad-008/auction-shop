@@ -25,6 +25,11 @@ import { faNum } from "./utils/ticket";
 import AdminHome from "./pages/admin/AdminHome";
 import NotFound from "./pages/NotFound";
 
+import PaymentGateway from "./pages/PaymentGateway";
+import SettlementDetail from "./pages/SettlementDetail";
+import Settlements from "./pages/Settlements";
+import SellerOrders from "./pages/seller/SellerOrders";
+
 import {
   fetchMe,
   loginRequest,
@@ -392,6 +397,42 @@ export default function App() {
           element={
             <RoleGuard role="seller">
               <NewAuction />
+            </RoleGuard>
+          }
+        />
+
+        <Route
+          path="/settlements"
+          element={
+            <RoleGuard role="buyer">
+              <Settlements />
+            </RoleGuard>
+          }
+        />
+
+        <Route
+          path="/settlements/:id"
+          element={
+            <RoleGuard role="buyer">
+              <SettlementDetail />
+            </RoleGuard>
+          }
+        />
+
+        <Route
+          path="/pay/:ref"
+          element={
+            <RoleGuard role="buyer">
+              <PaymentGateway />
+            </RoleGuard>
+          }
+        />
+
+        <Route
+          path="/seller/orders"
+          element={
+            <RoleGuard role="seller">
+              <SellerOrders />
             </RoleGuard>
           }
         />

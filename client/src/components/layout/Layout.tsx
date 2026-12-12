@@ -39,6 +39,10 @@ export default function Layout({
   else if (pathname === "/support") title = "پشتیبانی";
   else if (pathname === "/support/new") title = "تیکت جدید";
   else if (pathname.startsWith("/support/")) title = "گفتگوی تیکت";
+  else if (pathname === "/seller/orders") title = "سفارش‌ها";
+  else if (pathname === "/settlements") title = "خریدهای من";
+  else if (pathname.startsWith("/settlements/")) title = "جزئیات خرید";
+  else if (pathname.startsWith("/pay/")) title = "درگاه پرداخت";
   else if (pathname.startsWith("/category/"))
     title =
       categories.find((c) => c.key === pathname.split("/")[2])?.label ??

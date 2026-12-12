@@ -28,7 +28,10 @@ const myStatusText: Record<MyStatus, { text: string; cls: string }> = {
     text: "تبریک! برنده‌ی این مزایده شدید.",
     cls: "bg-success-soft text-success",
   },
-  lost: { text: "در این مزایده برنده نشدید.", cls: "bg-line text-muted" },
+  lost: {
+    text: "در این مزایده برنده نشدید.",
+    cls: "bg-line text-muted",
+  },
 };
 
 const reviewNote = (a: AuctionDetailData): string | null => {
@@ -150,6 +153,15 @@ export default function AuctionDetail() {
           >
             {myStatusText[data.myStatus].text}
           </p>
+        )}
+
+        {data.myStatus === "won" && (
+          <Link
+            to="/settlements"
+            className="block rounded-xl bg-btn py-3 text-center font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
+          >
+            تکمیل خرید و پرداخت
+          </Link>
         )}
 
         {running && <BidForm auction={data} onPlaced={reload} />}
