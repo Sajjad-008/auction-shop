@@ -24,6 +24,8 @@ import { createAuthRouter } from "./modules/identity/router.js";
 import type { IdentityService } from "./modules/identity/service.js";
 import { createBiddingRouter } from "./modules/bidding/router.js";
 import type { BiddingService } from "./modules/bidding/service.js";
+import { createSettlementsRouter } from "./modules/settlements/router.js";
+import type { SettlementsService } from "./modules/settlements/service.js";
 
 export interface AppDeps {
   config: Config;
@@ -34,6 +36,7 @@ export interface AppDeps {
   authRateLimit?: { windowMs: number; limit: number };
   bidding?: BiddingService;
   bidRateLimit?: { windowMs: number; limit: number };
+  settlements?: SettlementsService;
 }
 
 const DEFAULT_AUTH_LIMITS = { windowMs: 15 * 60 * 1000, limit: 20 };
@@ -48,6 +51,7 @@ export const createApp = ({
   authRateLimit = DEFAULT_AUTH_LIMITS,
   bidding,
   bidRateLimit = DEFAULT_BID_LIMITS,
+  settlements,
 }: AppDeps): Express => {
   const app = express();
 
@@ -93,6 +97,13 @@ export const createApp = ({
       app.use(
         "/api/v1/auctions",
         createBiddingRouter({ service: bidding, auth, limits: bidRateLimit }),
+      );
+    }
+
+    if (settlements) {
+      app.use(
+        "/api/v1",
+        createSettlementsRouter({ service: settlements, auth }),
       );
     }
   }

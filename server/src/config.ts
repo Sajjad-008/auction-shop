@@ -10,6 +10,7 @@ const schema = z.object({
   LOG_LEVEL: z
     .enum(["debug", "info", "warn", "error", "silent"])
     .default("info"),
+  PAYMENT_DEADLINE_HOURS: z.coerce.number().int().min(1).max(720).default(48),
 });
 
 export type Config = z.infer<typeof schema>;

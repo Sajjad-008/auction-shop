@@ -4,6 +4,14 @@ export type Role = "buyer" | "seller" | "admin";
 export type UserStatus = "active" | "suspended";
 export type AuctionStatus = "pending_review" | "rejected" | "running";
 export type BidStatus = "active" | "void";
+export type SettlementStatus =
+  | "awaiting_payment"
+  | "paid"
+  | "shipped"
+  | "completed"
+  | "defaulted";
+export type PaymentStatus = "pending" | "succeeded" | "failed";
+export type GatewayOutcome = "success" | "failure";
 
 export interface UsersTable {
   id: Generated<number>;
@@ -75,6 +83,38 @@ export interface Database {
   auction_images: AuctionImagesTable;
   bids: BidsTable;
   idempotency_keys: IdempotencyKeysTable;
+  settlements: SettlementsTable;
+  payments: PaymentsTable;
+}
+
+export interface SettlementsTable {
+  id: Generated<number>;
+  auction_id: number;
+  seller_id: number;
+  winner_id: number;
+  amount: number;
+  status: SettlementStatus;
+  due_at: Date;
+  created_at: Generated<Date>;
+  recipient_name: string | null;
+  phone: string | null;
+  postal_code: string | null;
+  address: string | null;
+  paid_at: Date | null;
+  shipped_at: Date | null;
+  completed_at: Date | null;
+}
+
+export interface PaymentsTable {
+  id: Generated<number>;
+  settlement_id: number;
+  gateway: string;
+  gateway_reference: string;
+  gateway_outcome: GatewayOutcome | null;
+  amount: number;
+  status: Generated<PaymentStatus>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 export type UserRow = Selectable<UsersTable>;
