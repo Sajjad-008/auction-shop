@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { ArrowUpDown, SearchX } from "lucide-react";
+import { listAuctions } from "../api/auctions";
 import AuctionCard from "../components/auction/AuctionCard";
 import Dropdown from "../components/ui/Dropdown";
-import useAppContext from "../hooks/useAppContext";
+import { ErrorBlock, Loading } from "../components/ui/StatusBlocks";
+import useApi from "../hooks/useApi";
 import { getCurrentPrice, isEnded } from "../utils/auction";
-import type { Auction } from "../types";
 import { getAuctionState } from "../utils/auctionState";
+import type { Auction } from "../types";
 
 const MILLION = 1_000_000;
 
@@ -22,6 +24,8 @@ interface SortDef {
   fn: (a: Auction, b: Auction) => number;
 }
 
+const endTime = (a: Auction) => new Date(a.endAt ?? 0).getTime();
+
 const filters: FilterDef[] = [
   { key: "all", label: "همه", test: () => true },
   {
@@ -34,7 +38,7 @@ const filters: FilterDef[] = [
     key: "hot",
     label: "رقابتی",
     hint: "دو پیشنهاد یا بیشتر",
-    test: (a) => a.bids.length >= 2,
+    test: (a) => a.bidCount >= 2,
   },
 ];
 
@@ -62,7 +66,7 @@ const sorts: SortDef[] = [
   {
     key: "end",
     label: "نزدیک‌ترین زمان پایان",
-    fn: (a, b) => new Date(a.endAt).getTime() - new Date(b.endAt).getTime(),
+    fn: (a, b) => endTime(a) - endTime(b),
   },
   {
     key: "priceAsc",
@@ -77,17 +81,24 @@ const sorts: SortDef[] = [
   {
     key: "bids",
     label: "بیشترین پیشنهاد",
-    fn: (a, b) => b.bids.length - a.bids.length,
+    fn: (a, b) => b.bidCount - a.bidCount,
   },
 ];
 
 export default function ActiveAuctions() {
-  const { auctions } = useAppContext();
+  const { data, error, loading, reload } = useApi(
+    (signal) =>
+      listAuctions({ status: "running", sort: "end", pageSize: 50 }, signal),
+    [],
+  );
   const [filter, setFilter] = useState("all");
   const [price, setPrice] = useState("all");
   const [sort, setSort] = useState("end");
 
-  const active = auctions.filter((a) => !isEnded(a));
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorBlock error={error} onRetry={reload} />;
+
+  const active = (data?.items ?? []).filter((a) => !isEnded(a));
   const filterTest = filters.find((f) => f.key === filter)!.test;
   const priceTest = priceRanges.find((p) => p.key === price)!.test;
   const sortFn = sorts.find((s) => s.key === sort)!.fn;

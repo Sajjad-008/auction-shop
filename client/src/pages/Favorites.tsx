@@ -1,54 +1,61 @@
-import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Heart } from "lucide-react";
+import { getAuction } from "../api/auctions";
 import AuctionCard from "../components/auction/AuctionCard";
+import { ErrorBlock, Loading } from "../components/ui/StatusBlocks";
+import useApi from "../hooks/useApi";
 import useAppContext from "../hooks/useAppContext";
 
-function Empty({ text, action }: { text: string; action: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface py-16 text-center">
-      <Heart size={40} className="text-muted" />
-      <p className="text-muted">{text}</p>
-      {action}
-    </div>
-  );
-}
-
 export default function Favorites() {
-  const { auctions, user, favorites } = useAppContext();
+  const { user, favorites } = useAppContext();
 
-  if (!user)
+  const { data, error, loading, reload } = useApi(
+    async (signal) => {
+      const results = await Promise.allSettled(
+        favorites.map((id) => getAuction(id, signal)),
+      );
+      return results.flatMap((r) =>
+        r.status === "fulfilled" ? [r.value] : [],
+      );
+    },
+    [favorites.join(",")],
+  );
+
+  if (!user) {
     return (
-      <Empty
-        text="برای مشاهده‌ی علاقه‌مندی‌های خود، ابتدا وارد حساب کاربری شوید."
-        action={
-          <Link
-            to="/login"
-            state={{ from: "/favorites" }}
-            className="rounded-xl bg-btn px-6 py-2.5 font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
-          >
-            ورود
-          </Link>
-        }
-      />
+      <div className="space-y-3 rounded-2xl border border-line bg-surface py-16 text-center">
+        <p className="text-muted">
+          برای استفاده از علاقه‌مندی‌ها وارد حساب کاربری شوید.
+        </p>
+        <Link
+          to="/login"
+          state={{ from: "/favorites" }}
+          className="font-bold text-primary hover:underline"
+        >
+          ورود به حساب
+        </Link>
+      </div>
     );
+  }
 
-  const list = auctions.filter((a) => favorites.includes(a.id));
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorBlock error={error} onRetry={reload} />;
 
-  if (list.length === 0)
+  const list = data ?? [];
+
+  if (list.length === 0) {
     return (
-      <Empty
-        text="هنوز مزایده‌ای را به علاقه‌مندی‌ها اضافه نکرده‌اید. روی نماد قلب در کارت‌ها کلیک کنید."
-        action={
-          <Link
-            to="/auctions"
-            className="font-bold text-primary hover:underline"
-          >
-            مشاهده‌ی مزایده‌ها
-          </Link>
-        }
-      />
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface py-16 text-center">
+        <Heart size={40} className="text-muted" />
+        <p className="text-muted">
+          هنوز مزایده‌ای را به علاقه‌مندی‌ها اضافه نکرده‌اید.
+        </p>
+        <Link to="/auctions" className="font-bold text-primary hover:underline">
+          مشاهده‌ی مزایده‌ها
+        </Link>
+      </div>
     );
+  }
 
   return (
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">

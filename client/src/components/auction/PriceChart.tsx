@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { TrendingUp } from "lucide-react";
 import { formatToman, timeAgo } from "../../utils/auction";
-import type { Auction } from "../../types";
+import type { AuctionDetail } from "../../types";
 
 interface Point {
   key: string;
@@ -25,7 +25,11 @@ const niceStep = (raw: number): number => {
   return nice * pow;
 };
 
-export default function PriceChart({ auction }: { auction: Auction }) {
+export default function PriceChart({
+  auction,
+}: {
+  auction: Pick<AuctionDetail, "bids" | "startPrice">;
+}) {
   const [active, setActive] = useState<number | null>(null);
 
   const bids = [...auction.bids].sort(

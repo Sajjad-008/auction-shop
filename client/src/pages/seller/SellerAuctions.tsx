@@ -1,99 +1,90 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Package, Plus } from "lucide-react";
+import { ErrorBlock, Loading } from "../../components/ui/StatusBlocks";
 import SellerAuctionRow from "../../components/seller/SellerAuctionRow";
-import useAppContext from "../../hooks/useAppContext";
+import useSellerAuctions from "../../hooks/useSellerAuctions";
 import { isEnded } from "../../utils/auction";
-import type { BidResult } from "../../types";
+import type { SellerAuction } from "../../types";
 
-const tabs = [
-  { key: "all", label: "همه" },
-  { key: "active", label: "در جریان" },
-  { key: "ended", label: "پایان‌یافته" },
+const tabs: {
+  key: string;
+  label: string;
+  test: (a: SellerAuction) => boolean;
+}[] = [
+  { key: "all", label: "همه", test: () => true },
+  {
+    key: "running",
+    label: "در جریان",
+    test: (a) => a.status === "running" && !isEnded(a),
+  },
+  {
+    key: "waiting",
+    label: "در انتظار بررسی",
+    test: (a) => a.status === "pending_review",
+  },
+  { key: "rejected", label: "ردشده", test: (a) => a.status === "rejected" },
+  {
+    key: "ended",
+    label: "پایان‌یافته",
+    test: (a) => a.status === "running" && isEnded(a),
+  },
 ];
 
 export default function SellerAuctions() {
-  const { auctions, user, deleteAuction } = useAppContext();
+  const { data, error, loading, reload, remove, deleteError } =
+    useSellerAuctions();
   const [tab, setTab] = useState("all");
-  const [message, setMessage] = useState<BidResult | null>(null);
 
-  const mine = auctions
-    .filter((a) => a.sellerEmail === user?.email)
-    .sort((a, b) => b.id - a.id);
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorBlock error={error} onRetry={reload} />;
 
-  const match = (key: string, ended: boolean) =>
-    key === "all" || (key === "ended" ? ended : !ended);
-
-  const list = mine.filter((a) => match(tab, isEnded(a)));
-
-  const handleDelete = (id: number) => setMessage(deleteAuction(id));
+  const items = data ?? [];
+  const list = items.filter(tabs.find((t) => t.key === tab)!.test);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2 overflow-x-auto">
-          {tabs.map((t) => {
-            const count = mine.filter((a) => match(t.key, isEnded(a))).length;
-            return (
-              <button
-                key={t.key}
-                onClick={() => setTab(t.key)}
-                aria-pressed={tab === t.key}
-                className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm transition-colors ${
-                  tab === t.key
-                    ? "border-transparent bg-primary-soft font-bold text-primary"
-                    : "border-line bg-surface hover:bg-hover active:bg-primary-soft"
-                }`}
-              >
-                {t.label} ({count.toLocaleString("fa-IR")})
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap gap-2">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              aria-pressed={tab === t.key}
+              className={`rounded-full border px-4 py-2 text-sm transition-colors ${
+                tab === t.key
+                  ? "border-transparent bg-primary-soft font-bold text-primary"
+                  : "border-line bg-surface hover:bg-hover active:bg-primary-soft"
+              }`}
+            >
+              {t.label} ({items.filter(t.test).length.toLocaleString("fa-IR")})
+            </button>
+          ))}
         </div>
-
         <Link
           to="/seller/new"
-          className="flex items-center gap-2 rounded-xl bg-btn px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
+          className="rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
         >
-          <Plus size={18} />
-          مزایده‌ی جدید
+          ساخت مزایده‌ی جدید
         </Link>
       </div>
 
-      {message && (
+      {deleteError && (
         <p
-          role="status"
-          className={`rounded-xl px-4 py-3 text-sm font-medium ${
-            message.ok
-              ? "bg-success-soft text-success"
-              : "bg-danger-soft text-danger"
-          }`}
+          role="alert"
+          className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
         >
-          {message.message}
+          {deleteError}
         </p>
       )}
 
       {list.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface py-16 text-center">
-          <Package size={40} className="text-muted" />
-          <p className="text-muted">
-            {mine.length === 0
-              ? "هنوز مزایده‌ای ایجاد نکرده‌اید."
-              : "مزایده‌ای در این بخش نیست."}
-          </p>
-          {mine.length === 0 && (
-            <Link
-              to="/seller/new"
-              className="font-bold text-primary hover:underline"
-            >
-              ساخت اولین مزایده
-            </Link>
-          )}
-        </div>
+        <p className="rounded-2xl border border-line bg-surface py-12 text-center text-muted">
+          مزایده‌ای در این بخش نیست.
+        </p>
       ) : (
         <div className="space-y-3">
           {list.map((a) => (
-            <SellerAuctionRow key={a.id} auction={a} onDelete={handleDelete} />
+            <SellerAuctionRow key={a.id} auction={a} onDelete={remove} />
           ))}
         </div>
       )}

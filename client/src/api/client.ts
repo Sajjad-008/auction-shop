@@ -25,6 +25,7 @@ export class ApiError extends Error {
 interface RequestOptions {
   method?: string;
   body?: unknown;
+  rawBody?: Blob;
   headers?: Record<string, string>;
   signal?: AbortSignal;
 }
@@ -44,7 +45,8 @@ export async function apiFetch<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const hasBody = options.body !== undefined;
+  const hasJson = options.body !== undefined;
+  const raw = options.rawBody;
 
   let response: Response;
   try {
@@ -52,13 +54,16 @@ export async function apiFetch<T>(
       method: options.method ?? "GET",
       credentials: "include",
       headers: {
-        ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        ...(hasJson ? { "Content-Type": "application/json" } : {}),
+        ...(raw ? { "Content-Type": raw.type } : {}),
         ...options.headers,
       },
-      body: hasBody ? JSON.stringify(options.body) : undefined,
+      body: raw ?? (hasJson ? JSON.stringify(options.body) : undefined),
       signal: options.signal,
     });
   } catch {
+    if (options.signal?.aborted)
+      throw new DOMException("Aborted", "AbortError");
     throw new ApiError(0, "NETWORK_ERROR", NETWORK_MESSAGE);
   }
 
