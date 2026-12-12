@@ -14,6 +14,7 @@ import {
   createAdminAuctionsRouter,
   createAuctionsRouter,
   createCategoriesRouter,
+  createMeRouter,
   createSellerAuctionsRouter,
 } from "./modules/auctions/router.js";
 import type { AuctionsService } from "./modules/auctions/service.js";
@@ -67,6 +68,7 @@ export const createApp = ({
 
   if (identity) {
     const auth = createAuth(identity);
+
     app.use(
       "/api/v1/auth",
       createAuthRouter({
@@ -79,11 +81,14 @@ export const createApp = ({
 
     if (auctions) {
       const deps = { service: auctions, auth };
+
       app.use("/api/v1/categories", createCategoriesRouter(deps));
       app.use("/api/v1/auctions", createAuctionsRouter(deps));
       app.use("/api/v1/seller", createSellerAuctionsRouter(deps));
       app.use("/api/v1/admin", createAdminAuctionsRouter(deps));
+      app.use("/api/v1/me", createMeRouter(deps));
     }
+
     if (bidding) {
       app.use(
         "/api/v1/auctions",

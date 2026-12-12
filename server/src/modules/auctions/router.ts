@@ -19,18 +19,23 @@ const parseId = (value: string | string[]): number => {
   if (Array.isArray(value)) {
     throw new AppError(404, "AUCTION_NOT_FOUND", messages.auctionNotFound);
   }
+
   const id = Number(value);
+
   if (!Number.isInteger(id) || id < 1) {
     throw new AppError(404, "AUCTION_NOT_FOUND", messages.auctionNotFound);
   }
+
   return id;
 };
 
 export const createCategoriesRouter = ({ service }: Deps) => {
   const router = Router();
+
   router.get("/", async (_req, res) => {
     res.json({ categories: await service.listCategories() });
   });
+
   return router;
 };
 
@@ -43,6 +48,7 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
 
   router.post("/", auth.requireRole("seller"), async (req, res) => {
     const input = parseWith(createAuctionSchema, req.body);
+
     res
       .status(201)
       .json({ auction: await service.create(getUser(res)!, input) });
@@ -56,8 +62,8 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
 
   router.get("/:id/image", auth.optionalAuth, async (req, res) => {
     const image = await service.getImage(parseId(req.params.id), getUser(res));
-    res.type(image.contentType);
 
+    res.type(image.contentType);
     res.set("Cross-Origin-Resource-Policy", "cross-origin");
     res.set(
       "Cache-Control",
@@ -75,9 +81,11 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
     }),
     async (req, res) => {
       const data: unknown = req.body;
+
       if (!Buffer.isBuffer(data)) {
         throw new AppError(415, "INVALID_IMAGE", messages.invalidImage);
       }
+
       await service.setImage(parseId(req.params.id), getUser(res)!, data);
       res.status(204).end();
     },
@@ -93,9 +101,11 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
 
 export const createSellerAuctionsRouter = ({ service, auth }: Deps) => {
   const router = Router();
+
   router.get("/auctions", auth.requireRole("seller"), async (_req, res) => {
     res.json({ items: await service.listMine(getUser(res)!) });
   });
+
   return router;
 };
 
@@ -115,6 +125,7 @@ export const createAdminAuctionsRouter = ({ service, auth }: Deps) => {
     auth.requireRole("admin"),
     async (req, res) => {
       const input = parseWith(decisionSchema, req.body);
+
       res.json({
         auction: await service.decide(
           parseId(req.params.id),
@@ -124,6 +135,16 @@ export const createAdminAuctionsRouter = ({ service, auth }: Deps) => {
       });
     },
   );
+
+  return router;
+};
+
+export const createMeRouter = ({ service, auth }: Deps) => {
+  const router = Router();
+
+  router.get("/bids", auth.requireRole("buyer"), async (_req, res) => {
+    res.json({ items: await service.listMyBids(getUser(res)!) });
+  });
 
   return router;
 };
