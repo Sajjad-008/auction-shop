@@ -1,16 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ME,
   formatToman,
   getCurrentPrice,
-  getMinNextBid,
-  getMyBestBid,
-  getMyStatus,
   isEnded,
   timeAgo,
   toEnglishDigits,
 } from "./auction";
-import { NOW, makeAuction, makeBid, minutesFromNow } from "../test/fixtures";
+import { NOW, makeAuction, minutesFromNow } from "../test/fixtures";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,34 +18,10 @@ afterEach(() => {
 });
 
 describe("getCurrentPrice", () => {
-  it("returns the start price when there are no bids", () => {
-    expect(getCurrentPrice(makeAuction({ startPrice: 1_000_000 }))).toBe(
-      1_000_000,
+  it("returns the price reported by the server", () => {
+    expect(getCurrentPrice(makeAuction({ currentPrice: 1_300_000 }))).toBe(
+      1_300_000,
     );
-  });
-
-  it("returns the newest (first) bid amount", () => {
-    const auction = makeAuction({
-      bids: [makeBid("ک***ی", 1_300_000), makeBid("م***ا", 1_200_000)],
-    });
-    expect(getCurrentPrice(auction)).toBe(1_300_000);
-  });
-});
-
-describe("getMinNextBid", () => {
-  it("equals the start price when there are no bids", () => {
-    expect(getMinNextBid(makeAuction({ startPrice: 1_000_000 }))).toBe(
-      1_000_000,
-    );
-  });
-
-  it("adds the bid step to the highest bid", () => {
-    const auction = makeAuction({
-      startPrice: 1_000_000,
-      bidStep: 100_000,
-      bids: [makeBid("ک***ی", 1_300_000)],
-    });
-    expect(getMinNextBid(auction)).toBe(1_400_000);
   });
 });
 
@@ -65,58 +37,17 @@ describe("isEnded", () => {
   it("is true after the end time", () => {
     expect(isEnded(makeAuction({ endAt: minutesFromNow(-1) }))).toBe(true);
   });
-});
 
-describe("getMyStatus", () => {
-  const rival = "ک***ی";
-
-  it("is null when I have not bid", () => {
+  it("is false for an auction that has no end time yet", () => {
     expect(
-      getMyStatus(makeAuction({ bids: [makeBid(rival, 1_200_000)] })),
-    ).toBeNull();
+      isEnded(makeAuction({ endAt: null, status: "pending_review" })),
+    ).toBe(false);
   });
 
-  it('is "leading" while I hold the top bid in a running auction', () => {
-    const auction = makeAuction({
-      bids: [makeBid(ME, 1_300_000), makeBid(rival, 1_200_000)],
-    });
-    expect(getMyStatus(auction)).toBe("leading");
-  });
-
-  it('is "outbid" when someone else holds the top bid in a running auction', () => {
-    const auction = makeAuction({
-      bids: [makeBid(rival, 1_300_000), makeBid(ME, 1_200_000)],
-    });
-    expect(getMyStatus(auction)).toBe("outbid");
-  });
-
-  it('is "won" when I held the top bid at the end', () => {
-    const auction = makeAuction({
-      endAt: minutesFromNow(-5),
-      bids: [makeBid(ME, 1_300_000), makeBid(rival, 1_200_000)],
-    });
-    expect(getMyStatus(auction)).toBe("won");
-  });
-
-  it('is "lost" when someone else held the top bid at the end', () => {
-    const auction = makeAuction({
-      endAt: minutesFromNow(-5),
-      bids: [makeBid(rival, 1_300_000), makeBid(ME, 1_200_000)],
-    });
-    expect(getMyStatus(auction)).toBe("lost");
-  });
-});
-
-describe("getMyBestBid", () => {
-  it("returns the highest amount among my bids", () => {
-    const auction = makeAuction({
-      bids: [
-        makeBid("ک***ی", 1_400_000),
-        makeBid(ME, 1_300_000),
-        makeBid(ME, 1_100_000),
-      ],
-    });
-    expect(getMyBestBid(auction)).toBe(1_300_000);
+  it("accepts an explicit time", () => {
+    const auction = makeAuction({ endAt: minutesFromNow(30) });
+    expect(isEnded(auction, NOW.getTime() + 31 * 60_000)).toBe(true);
+    expect(isEnded(auction, NOW.getTime())).toBe(false);
   });
 });
 
