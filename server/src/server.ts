@@ -11,11 +11,15 @@ import { createAuctionsService } from "./modules/auctions/service.js";
 import { createRuleBasedModerator } from "./modules/moderation/moderator.js";
 import { createBiddingRepository } from "./modules/bidding/repository.js";
 import { createBiddingService } from "./modules/bidding/service.js";
+import { createSimulatedGateway } from "./modules/settlements/gateway.js";
+import { createSettlementsRepository } from "./modules/settlements/repository.js";
+import { createSettlementsService } from "./modules/settlements/service.js";
 
 dotenv.config({ quiet: true });
 
 const start = (): void => {
   let config: Config;
+
   try {
     config = loadConfig(process.env);
   } catch (error) {
@@ -40,11 +44,20 @@ const start = (): void => {
   };
 
   const identity = createIdentityService(createIdentityRepository(db));
+
   const auctions = createAuctionsService(createAuctionsRepository(db), {
     moderator: createRuleBasedModerator(),
   });
 
   const bidding = createBiddingService(createBiddingRepository(db));
+
+  const settlementsRepo = createSettlementsRepository(db);
+
+  const settlements = createSettlementsService(settlementsRepo, {
+    gateway: createSimulatedGateway(settlementsRepo),
+    deadlineHours: config.PAYMENT_DEADLINE_HOURS,
+  });
+
   const app = createApp({
     config,
     logger,
@@ -52,11 +65,31 @@ const start = (): void => {
     identity,
     auctions,
     bidding,
+    settlements,
   });
 
   const server = app.listen(config.PORT, () => {
     logger.info("server_started", { port: config.PORT });
   });
+
+  const runSweep = (): void => {
+    settlements
+      .sweep()
+      .then((result) => {
+        if (result.created > 0 || result.defaulted > 0) {
+          logger.info("settlement_sweep", result);
+        }
+      })
+      .catch((error: unknown) => {
+        logger.warn("settlement_sweep_failed", {
+          message: error instanceof Error ? error.message : "unknown",
+        });
+      });
+  };
+
+  runSweep();
+
+  const sweepTimer = setInterval(runSweep, 60_000);
 
   server.on("error", (error) => {
     logger.error("server_error", { message: error.message });
@@ -64,11 +97,15 @@ const start = (): void => {
   });
 
   const shutdown = (signal: string): void => {
+    clearInterval(sweepTimer);
+
     logger.info("server_stopping", { signal });
+
     server.close(() => {
       void db.destroy().finally(() => process.exit(0));
     });
   };
+
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));
 };

@@ -159,3 +159,40 @@ export interface Option<K extends string = string> {
   key: K;
   label: string;
 }
+
+export type SettlementStatus =
+  | "awaiting_payment"
+  | "paid"
+  | "shipped"
+  | "completed"
+  | "defaulted";
+
+export interface ShippingAddress {
+  recipientName: string;
+  phone: string;
+  postalCode: string;
+  address: string;
+}
+
+export interface Settlement {
+  id: number;
+  auctionId: number;
+  auctionTitle: string;
+  amount: number;
+  status: SettlementStatus;
+  dueAt: string;
+  createdAt: string;
+  paidAt: string | null;
+  shippedAt: string | null;
+  completedAt: string | null;
+  hasAddress: boolean;
+  address: ShippingAddress | null;
+}
+
+export interface PaymentInfo {
+  reference: string;
+  amount: number;
+  status: "pending" | "succeeded" | "failed";
+  auctionTitle: string;
+  settlementId: number;
+}

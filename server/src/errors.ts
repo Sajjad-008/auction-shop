@@ -58,6 +58,13 @@ export const messages = {
   idempotencyInvalid:
     "کلید یکتای درخواست (Idempotency-Key) الزامی است و باید ۸ تا ۱۰۰ نویسه‌ی معتبر داشته باشد.",
   keyReused: "این کلید قبلاً برای درخواست دیگری استفاده شده است.",
+  settlementNotFound: "سفارش مورد نظر یافت نشد.",
+  paymentNotFound: "پرداخت مورد نظر یافت نشد.",
+  addressRequired: "ابتدا نشانی ارسال را ثبت کنید.",
+  deadlinePassed: "مهلت پرداخت این سفارش به پایان رسیده است.",
+  alreadyPaid: "این سفارش پیش‌تر پرداخت شده است.",
+  paymentClosed: "این پرداخت دیگر قابل تغییر نیست.",
+  paymentPending: "نتیجه‌ی پرداخت هنوز مشخص نشده است.",
 };
 
 export const sendError = (
