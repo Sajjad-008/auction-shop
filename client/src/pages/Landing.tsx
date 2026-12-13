@@ -22,10 +22,10 @@ import AuctionImage from "../components/auction/AuctionImage";
 import CountdownTimer from "../components/auction/CountdownTimer";
 import Faq from "../components/landing/Faq";
 import GithubIcon from "../components/ui/GithubIcon";
-import { categories } from "../data/categories";
 import { partners } from "../data/partners";
 import { listAuctions } from "../api/auctions";
 import useApi from "../hooks/useApi";
+import { useCategories } from "../hooks/useCategories";
 import { formatToman, getCurrentPrice, isEnded } from "../utils/auction";
 import { panelPath } from "../utils/paths";
 import type { User } from "../types";
@@ -105,6 +105,8 @@ export default function Landing({ user, dark, onToggleTheme }: Props) {
     (signal) => listAuctions({ pageSize: 50, sort: "end" }, signal),
     [],
   );
+
+  const { categories } = useCategories();
 
   const auctions = data?.items ?? [];
 

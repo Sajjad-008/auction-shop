@@ -1,10 +1,3 @@
-export type CategoryKey =
-  | "electronics"
-  | "collectibles"
-  | "decor"
-  | "art"
-  | "cars";
-
 export type Role = "buyer" | "seller" | "admin";
 
 export interface User {
@@ -20,6 +13,7 @@ export interface Auction {
   id: number;
   title: string;
   category: string;
+  categoryName: string;
   image: string | null;
   startPrice: number;
   bidStep: number;
@@ -62,6 +56,7 @@ export interface PendingAuction {
   title: string;
   description: string;
   category: string;
+  categoryName: string;
   sellerName: string;
   createdAt: string;
 }
@@ -227,4 +222,23 @@ export interface SuspendedUser {
   id: number;
   name: string;
   email: string;
+}
+
+export interface Category {
+  slug: string;
+  name: string;
+  parentSlug: string | null;
+  depth: number;
+  count: number;
+}
+
+export interface AdminCategory {
+  slug: string;
+  name: string;
+  parentSlug: string | null;
+  depth: number;
+  isActive: boolean;
+  position: number;
+  childCount: number;
+  auctionCount: number;
 }

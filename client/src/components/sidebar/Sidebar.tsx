@@ -1,8 +1,9 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useMatch } from "react-router-dom";
 import {
   Bell,
   CircleDollarSign,
   CirclePlus,
+  FolderTree,
   Gavel,
   Heart,
   House,
@@ -14,12 +15,15 @@ import {
   Truck,
   ShieldCheck,
   X,
+  Scale,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { categories } from "../../data/categories";
+
+import CategoryTree from "./CategoryTree";
+import { useCategories } from "../../hooks/useCategories";
+
 import type { User } from "../../types";
 import { roleLabels } from "../../utils/paths";
-import { Scale } from "lucide-react";
 
 interface ItemProps {
   to: string;
@@ -45,7 +49,9 @@ function Item({ to, end, icon: Icon, label, count, onClick }: ItemProps) {
       }
     >
       <Icon size={20} />
+
       <span className="flex-1 text-right">{label}</span>
+
       {count !== undefined && (
         <span className="rounded-full bg-bg px-2 text-xs text-muted">
           {count.toLocaleString("fa-IR")}
@@ -72,7 +78,14 @@ export default function Sidebar({
 }: Props) {
   const isSeller = user?.role === "seller";
   const isAdmin = user?.role === "admin";
+
   const navigate = useNavigate();
+
+  // دریافت دسته‌بندی‌ها از API
+  const { categories } = useCategories();
+
+  // تشخیص دسته‌بندی فعال از مسیر فعلی
+  const activeSlug = useMatch("/category/:slug")?.params.slug;
 
   return (
     <>
@@ -99,6 +112,7 @@ export default function Sidebar({
             </span>
             اوج‌بها
           </Link>
+
           <button
             onClick={onClose}
             className="rounded-lg p-1.5 hover:bg-hover active:bg-primary-soft lg:hidden"
@@ -111,6 +125,7 @@ export default function Sidebar({
         {isAdmin ? (
           <>
             <p className="px-3 pt-2 text-xs font-bold text-muted">پنل مدیریت</p>
+
             <Item
               to="/admin"
               end
@@ -118,6 +133,7 @@ export default function Sidebar({
               label="بررسی مزایده‌ها"
               onClick={onClose}
             />
+
             <Item
               to="/admin/penalties"
               icon={Scale}
@@ -125,13 +141,22 @@ export default function Sidebar({
               onClick={onClose}
             />
 
+            <Item
+              to="/admin/categories"
+              icon={FolderTree}
+              label="دسته‌بندی‌ها"
+              onClick={onClose}
+            />
+
             <p className="px-3 pt-4 text-xs font-bold text-muted">عمومی</p>
+
             <Item
               to="/auctions"
               icon={House}
               label="مشاهده‌ی سایت"
               onClick={onClose}
             />
+
             <Item
               to="/notifications"
               icon={Bell}
@@ -139,6 +164,7 @@ export default function Sidebar({
               count={counts.notifications}
               onClick={onClose}
             />
+
             <Item
               to="/support"
               icon={LifeBuoy}
@@ -151,6 +177,7 @@ export default function Sidebar({
             <p className="px-3 pt-2 text-xs font-bold text-muted">
               پنل فروشنده
             </p>
+
             <Item
               to="/seller"
               end
@@ -158,6 +185,7 @@ export default function Sidebar({
               label="داشبورد"
               onClick={onClose}
             />
+
             <Item
               to="/seller/auctions"
               icon={Package}
@@ -165,12 +193,14 @@ export default function Sidebar({
               count={counts.sellerAuctions}
               onClick={onClose}
             />
+
             <Item
               to="/seller/orders"
               icon={Truck}
               label="سفارش‌ها"
               onClick={onClose}
             />
+
             <Item
               to="/seller/new"
               icon={CirclePlus}
@@ -179,12 +209,14 @@ export default function Sidebar({
             />
 
             <p className="px-3 pt-4 text-xs font-bold text-muted">عمومی</p>
+
             <Item
               to="/auctions"
               icon={House}
               label="مشاهده‌ی سایت"
               onClick={onClose}
             />
+
             <Item
               to="/notifications"
               icon={Bell}
@@ -192,6 +224,7 @@ export default function Sidebar({
               count={counts.notifications}
               onClick={onClose}
             />
+
             <Item
               to="/support"
               icon={LifeBuoy}
@@ -202,12 +235,14 @@ export default function Sidebar({
         ) : (
           <>
             <p className="px-3 pt-2 text-xs font-bold text-muted">منو</p>
+
             <Item
               to="/auctions"
               icon={House}
               label="همه مزایده‌ها"
               onClick={onClose}
             />
+
             <Item
               to="/active"
               icon={List}
@@ -215,6 +250,7 @@ export default function Sidebar({
               count={counts.active}
               onClick={onClose}
             />
+
             <Item
               to="/my-bids"
               icon={CircleDollarSign}
@@ -222,18 +258,21 @@ export default function Sidebar({
               count={counts.myBids}
               onClick={onClose}
             />
+
             <Item
               to="/settlements"
               icon={Package}
               label="خریدهای من"
               onClick={onClose}
             />
+
             <Item
               to="/penalties"
               icon={Scale}
               label="جریمه‌ها"
               onClick={onClose}
             />
+
             <Item
               to="/favorites"
               icon={Heart}
@@ -241,6 +280,7 @@ export default function Sidebar({
               count={counts.favorites}
               onClick={onClose}
             />
+
             <Item
               to="/notifications"
               icon={Bell}
@@ -248,6 +288,7 @@ export default function Sidebar({
               count={counts.notifications}
               onClick={onClose}
             />
+
             <Item
               to="/support"
               icon={LifeBuoy}
@@ -258,16 +299,12 @@ export default function Sidebar({
             <p className="px-3 pt-4 text-xs font-bold text-muted">
               دسته‌بندی‌ها
             </p>
-            {categories.map((c) => (
-              <Item
-                key={c.key}
-                to={`/category/${c.key}`}
-                icon={c.icon}
-                label={c.label}
-                count={counts[c.key]}
-                onClick={onClose}
-              />
-            ))}
+
+            <CategoryTree
+              categories={categories}
+              activeSlug={activeSlug}
+              onNavigate={onClose}
+            />
           </>
         )}
 
@@ -277,12 +314,15 @@ export default function Sidebar({
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft font-bold text-primary">
                 {user.name.charAt(0)}
               </div>
+
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold">{user.name}</p>
+
                 <p className="text-xs font-medium text-primary">
-                  {`حساب ${roleLabels[user.role]}`}{" "}
+                  {`حساب ${roleLabels[user.role]}`}
                 </p>
               </div>
+
               <button
                 onClick={() => {
                   onLogout();
@@ -304,6 +344,7 @@ export default function Sidebar({
               >
                 ورود
               </Link>
+
               <Link
                 to="/signup"
                 onClick={onClose}

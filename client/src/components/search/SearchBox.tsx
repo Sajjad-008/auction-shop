@@ -2,22 +2,33 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
+
 import Dropdown from "../ui/Dropdown";
-import { categories } from "../../data/categories";
+import { useCategories } from "../../hooks/useCategories";
+
 import type { Option } from "../../types";
 
-const options: Option[] = [
-  { key: "all", label: "همه دسته‌ها" },
-  ...categories.map((c) => ({ key: c.key as string, label: c.label })),
-];
-
 export default function SearchBox() {
+  const { categories } = useCategories();
+
+  const options: Option[] = [
+    { key: "all", label: "همه دسته‌ها" },
+    ...categories
+      .filter((c) => c.parentSlug === null)
+      .map((c) => ({
+        key: c.slug,
+        label: c.name,
+      })),
+  ];
+
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [params] = useSearchParams();
+
   const [q, setQ] = useState(() =>
     pathname === "/search" ? (params.get("q") ?? "") : "",
   );
+
   const [cat, setCat] = useState(() =>
     pathname === "/search" ? (params.get("cat") ?? "all") : "all",
   );
@@ -31,9 +42,12 @@ export default function SearchBox() {
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
     const next = new URLSearchParams();
+
     if (q.trim()) next.set("q", q.trim());
     if (cat !== "all") next.set("cat", cat);
+
     navigate(`/search?${next.toString()}`);
   };
 
@@ -50,7 +64,9 @@ export default function SearchBox() {
         options={options}
         ariaLabel="دسته‌بندی جستجو"
       />
+
       <span className="h-6 w-px shrink-0 bg-line" aria-hidden="true" />
+
       <input
         type="text"
         value={q}
@@ -59,6 +75,7 @@ export default function SearchBox() {
         aria-label="عبارت جستجو"
         className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none"
       />
+
       <button
         type="submit"
         aria-label="جستجو"

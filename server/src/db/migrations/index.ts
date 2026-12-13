@@ -7,6 +7,7 @@ import * as createBids from "./20261210_005_create_bids.js";
 import * as createIdempotencyKeys from "./20261212_006_create_idempotency_keys.js";
 import * as createSettlements from "./20261215_007_create_settlements.js";
 import * as penaltiesReopenRetention from "./20261218_008_penalties_reopen_retention.js";
+import * as categoryTree from "./20261225_009_category_tree.js";
 
 export const migrations: MigrationRecord = {
   "20261208_001_create_users": createUsers,
@@ -17,4 +18,5 @@ export const migrations: MigrationRecord = {
   "20261212_006_create_idempotency_keys": createIdempotencyKeys,
   "20261215_007_create_settlements": createSettlements,
   "20261218_008_penalties_reopen_retention": penaltiesReopenRetention,
+  "20261225_009_category_tree": categoryTree,
 };

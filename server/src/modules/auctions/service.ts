@@ -5,6 +5,7 @@ import type {
   ModerationDecision,
 } from "../moderation/moderator.js";
 import { normalizeText } from "../moderation/normalize.js";
+import { selectability } from "../categories/tree.js";
 import { detectImageType } from "./imageType.js";
 import { maskName } from "./mask.js";
 import { computeMyStatus } from "./status.js";
@@ -24,6 +25,7 @@ export interface AuctionSummary {
   id: number;
   title: string;
   category: string;
+  categoryName: string;
   image: string | null;
   startPrice: number;
   bidStep: number;
@@ -42,6 +44,7 @@ const toSummary = (a: AuctionWithCategory): AuctionSummary => ({
   id: a.id,
   title: a.title,
   category: a.category_slug,
+  categoryName: a.category_name,
   image: a.has_image ? imageUrl(a.id) : null,
   startPrice: a.start_price,
   bidStep: a.bid_step,
@@ -106,29 +109,23 @@ export const createAuctionsService = (
   };
 
   return {
-    async listCategories() {
-      const rows = await repo.listCategories();
-      const slugById = new Map(rows.map((row) => [row.id, row.slug]));
-
-      return rows.map((row) => ({
-        slug: row.slug,
-        name: row.name,
-        parentSlug:
-          row.parent_id === null ? null : (slugById.get(row.parent_id) ?? null),
-      }));
-    },
-
     async create(
       seller: PublicUser,
       input: CreateAuctionInput,
     ): Promise<AuctionSummary> {
-      const category = await repo.findCategoryBySlug(input.category);
+      const categoryRows = await repo.listCategories();
+      const fit = selectability(categoryRows, input.category);
 
-      if (!category) {
+      if (fit !== "ok") {
         throw new AppError(422, "VALIDATION_ERROR", messages.validation, {
-          category: messages.categoryUnknown,
+          category:
+            fit === "not_leaf"
+              ? messages.categoryNotLeaf
+              : messages.categoryUnknown,
         });
       }
+
+      const category = categoryRows.find((row) => row.slug === input.category)!;
 
       const decision = await runModeration(input);
       const current = now();
@@ -280,6 +277,7 @@ export const createAuctionsService = (
         title: row.title,
         description: row.description,
         category: row.categorySlug,
+        categoryName: row.categoryName,
         sellerName: row.sellerName,
         createdAt: row.createdAt.toISOString(),
       }));

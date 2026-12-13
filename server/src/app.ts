@@ -13,7 +13,6 @@ import { createRequestLogger } from "./middleware/requestLogger.js";
 import {
   createAdminAuctionsRouter,
   createAuctionsRouter,
-  createCategoriesRouter,
   createMeRouter,
   createSellerAuctionsRouter,
 } from "./modules/auctions/router.js";
@@ -28,6 +27,8 @@ import { createSettlementsRouter } from "./modules/settlements/router.js";
 import type { SettlementsService } from "./modules/settlements/service.js";
 import { createPenaltiesRouter } from "./modules/penalties/router.js";
 import type { PenaltiesService } from "./modules/penalties/service.js";
+import { createCategoriesRouter } from "./modules/categories/router.js";
+import type { CategoriesService } from "./modules/categories/service.js";
 
 export interface AppDeps {
   config: Config;
@@ -35,6 +36,7 @@ export interface AppDeps {
   logger?: Logger;
   identity?: IdentityService;
   auctions?: AuctionsService;
+  categories?: CategoriesService;
   authRateLimit?: { windowMs: number; limit: number };
   bidding?: BiddingService;
   bidRateLimit?: { windowMs: number; limit: number };
@@ -51,6 +53,7 @@ export const createApp = ({
   logger = createLogger(config.LOG_LEVEL),
   identity,
   auctions,
+  categories,
   authRateLimit = DEFAULT_AUTH_LIMITS,
   bidding,
   bidRateLimit = DEFAULT_BID_LIMITS,
@@ -87,10 +90,13 @@ export const createApp = ({
       }),
     );
 
+    if (categories) {
+      app.use("/api/v1", createCategoriesRouter({ service: categories, auth }));
+    }
+
     if (auctions) {
       const deps = { service: auctions, auth };
 
-      app.use("/api/v1/categories", createCategoriesRouter(deps));
       app.use("/api/v1/auctions", createAuctionsRouter(deps));
       app.use("/api/v1/seller", createSellerAuctionsRouter(deps));
       app.use("/api/v1/admin", createAdminAuctionsRouter(deps));

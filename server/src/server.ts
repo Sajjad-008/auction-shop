@@ -8,6 +8,8 @@ import { createIdentityRepository } from "./modules/identity/repository.js";
 import { createIdentityService } from "./modules/identity/service.js";
 import { createAuctionsRepository } from "./modules/auctions/repository.js";
 import { createAuctionsService } from "./modules/auctions/service.js";
+import { createCategoriesRepository } from "./modules/categories/repository.js";
+import { createCategoriesService } from "./modules/categories/service.js";
 import { createRuleBasedModerator } from "./modules/moderation/moderator.js";
 import { createBiddingRepository } from "./modules/bidding/repository.js";
 import { createBiddingService } from "./modules/bidding/service.js";
@@ -16,6 +18,8 @@ import { createSettlementsRepository } from "./modules/settlements/repository.js
 import { createSettlementsService } from "./modules/settlements/service.js";
 import { createPenaltiesRepository } from "./modules/penalties/repository.js";
 import { createPenaltiesService } from "./modules/penalties/service.js";
+import { createHttpAiModerator } from "./modules/moderation/aiModerator.js";
+import { createLayeredModerator } from "./modules/moderation/layered.js";
 
 dotenv.config({ quiet: true });
 
@@ -47,9 +51,23 @@ const start = (): void => {
 
   const identity = createIdentityService(createIdentityRepository(db));
 
+  const ai =
+    config.AI_MODERATION_URL && config.AI_MODERATION_MODEL
+      ? createHttpAiModerator({
+          url: config.AI_MODERATION_URL,
+          apiKey: config.AI_MODERATION_KEY,
+          model: config.AI_MODERATION_MODEL,
+          timeoutMs: config.AI_MODERATION_TIMEOUT_MS,
+        })
+      : undefined;
+
+  logger.info("moderation_configured", { ai: ai !== undefined });
+
   const auctions = createAuctionsService(createAuctionsRepository(db), {
-    moderator: createRuleBasedModerator(),
+    moderator: createLayeredModerator(createRuleBasedModerator(), ai),
   });
+
+  const categories = createCategoriesService(createCategoriesRepository(db));
 
   const bidding = createBiddingService(createBiddingRepository(db));
 
@@ -81,6 +99,7 @@ const start = (): void => {
     bidding,
     settlements,
     penalties,
+    categories,
   });
 
   const server = app.listen(config.PORT, () => {

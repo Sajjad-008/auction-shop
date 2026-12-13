@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { decide, listPending } from "../../api/auctions";
 import { ApiError } from "../../api/client";
 import { ErrorBlock, Loading } from "../../components/ui/StatusBlocks";
-import { categories } from "../../data/categories";
 import useApi from "../../hooks/useApi";
 import { timeAgo } from "../../utils/auction";
 
@@ -81,10 +80,8 @@ export default function AdminHome() {
                 <div>
                   <h2 className="font-bold">{item.title}</h2>
                   <p className="text-sm text-muted">
-                    فروشنده: {item.sellerName} •{" "}
-                    {categories.find((c) => c.key === item.category)?.label ??
-                      "سایر"}{" "}
-                    • {timeAgo(item.createdAt)}
+                    فروشنده: {item.sellerName} • {item.categoryName} •{" "}
+                    {timeAgo(item.createdAt)}
                   </p>
                 </div>
                 <Link

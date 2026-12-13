@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import AuctionImage from "../auction/AuctionImage";
 import CountdownTimer from "../auction/CountdownTimer";
-import { categories } from "../../data/categories";
 import { formatToman, getCurrentPrice, isEnded } from "../../utils/auction";
 import type { SellerAuction } from "../../types";
 
@@ -26,7 +25,6 @@ const reviewBadge = {
 export default function SellerAuctionRow({ auction, onDelete }: Props) {
   const [confirming, setConfirming] = useState(false);
 
-  const category = categories.find((c) => c.key === auction.category);
   const hasBids = auction.bidCount > 0;
 
   const badge =
@@ -51,7 +49,7 @@ export default function SellerAuctionRow({ auction, onDelete }: Props) {
             <p className="truncate font-bold">{auction.title}</p>
 
             <p className="text-sm text-muted">
-              {category?.label ?? "سایر"} •{" "}
+              {auction.categoryName} •{" "}
               {auction.bidCount.toLocaleString("fa-IR")} پیشنهاد
             </p>
 
