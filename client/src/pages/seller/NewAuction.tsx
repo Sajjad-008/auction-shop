@@ -176,6 +176,8 @@ export default function NewAuction() {
     endAt: new Date(mountedAt + values.duration * 60_000).toISOString(),
     status: "running",
     createdAt: new Date(mountedAt).toISOString(),
+    round: 1,
+    archived: false,
   };
 
   const border = (name: string) =>

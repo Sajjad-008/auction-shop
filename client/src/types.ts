@@ -28,6 +28,8 @@ export interface Auction {
   endAt: string | null;
   status: AuctionStatus;
   createdAt: string;
+  round: number;
+  archived: boolean;
 }
 
 export interface Bid {
@@ -187,6 +189,8 @@ export interface Settlement {
   completedAt: string | null;
   hasAddress: boolean;
   address: ShippingAddress | null;
+  round: number;
+  addressPurged: boolean;
 }
 
 export interface PaymentInfo {
@@ -194,5 +198,33 @@ export interface PaymentInfo {
   amount: number;
   status: "pending" | "succeeded" | "failed";
   auctionTitle: string;
-  settlementId: number;
+  kind: "settlement" | "penalty";
+  settlementId: number | null;
+  penaltyId: number | null;
+}
+
+export type PenaltyStatus = "unpaid" | "paid" | "waived";
+
+export interface Penalty {
+  id: number;
+  auctionId: number;
+  auctionTitle: string;
+  amount: number;
+  ratePercent: number;
+  status: PenaltyStatus;
+  createdAt: string;
+  paidAt: string | null;
+  waiveReason: string | null;
+}
+
+export interface AdminPenalty extends Penalty {
+  userId: number;
+  userName: string;
+  userEmail: string;
+}
+
+export interface SuspendedUser {
+  id: number;
+  name: string;
+  email: string;
 }

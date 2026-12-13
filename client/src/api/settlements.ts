@@ -43,10 +43,11 @@ export const submitPaymentResult = (
   reference: string,
   outcome: "success" | "failure",
 ) =>
-  apiFetch<{ status: "succeeded" | "failed"; settlementId: number }>(
-    `/payments/${reference}/result`,
-    { method: "POST", body: { outcome } },
-  );
+  apiFetch<{
+    status: "succeeded" | "failed";
+    settlementId: number | null;
+    penaltyId: number | null;
+  }>(`/payments/${reference}/result`, { method: "POST", body: { outcome } });
 
 export const shipSettlement = async (id: number) =>
   (

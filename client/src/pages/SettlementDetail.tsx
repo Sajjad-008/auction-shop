@@ -17,12 +17,14 @@ import { normalizeAddress, validateAddress } from "../utils/address";
 import type { ShippingAddress } from "../types";
 
 const GENERIC_ERROR = "خطایی رخ داد. لطفاً دوباره تلاش کنید.";
+
 const empty: ShippingAddress = {
   recipientName: "",
   phone: "",
   postalCode: "",
   address: "",
 };
+
 const inputClass =
   "w-full rounded-xl border bg-bg px-4 py-3 outline-none focus:border-primary";
 
@@ -41,9 +43,11 @@ const fields: {
 export default function SettlementDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+
   const paymentState = (
     useLocation().state as { payment?: "succeeded" | "failed" } | null
   )?.payment;
+
   const { data, error, loading, reload } = useApi(
     (signal) => getSettlement(id ?? "", signal),
     [id],
@@ -63,15 +67,19 @@ export default function SettlementDetail() {
   }, [data, filled]);
 
   if (loading && !data) return <Loading />;
-  if (!data)
+
+  if (!data) {
     return (
       <ErrorBlock error={error ?? new Error(GENERIC_ERROR)} onRetry={reload} />
     );
+  }
 
   const meta = settlementStatusMeta[data.status];
   const errors = validateAddress(form);
+
   const showError = (name: keyof ShippingAddress) =>
     submitted ? errors[name] : undefined;
+
   const editable = data.status === "awaiting_payment";
 
   const onChange =
@@ -86,9 +94,11 @@ export default function SettlementDetail() {
     e.preventDefault();
     setSubmitted(true);
     setMessage("");
+
     if (busy || Object.keys(errors).length > 0) return;
 
     setBusy(true);
+
     try {
       await saveAddress(data.id, normalizeAddress(form));
       const payment = await startPayment(data.id);
@@ -102,6 +112,7 @@ export default function SettlementDetail() {
   const confirm = async () => {
     setBusy(true);
     setMessage("");
+
     try {
       await confirmSettlement(data.id);
       reload();
@@ -122,6 +133,7 @@ export default function SettlementDetail() {
               مبلغ برد: {formatToman(data.amount)}
             </p>
           </div>
+
           <span
             className={`rounded-full px-3 py-1 text-xs font-bold ${meta.cls}`}
           >
@@ -137,6 +149,7 @@ export default function SettlementDetail() {
             پرداخت ناموفق بود. تا پایان مهلت می‌توانید دوباره تلاش کنید.
           </p>
         )}
+
         {paymentState === "succeeded" && (
           <p
             role="status"
@@ -152,21 +165,32 @@ export default function SettlementDetail() {
             <CountdownTimer endAt={data.dueAt} />
           </div>
         )}
+
         {data.status === "defaulted" && (
           <p className="rounded-xl bg-line px-4 py-3 text-sm text-muted">
-            مهلت پرداخت این سفارش به پایان رسیده است و امکان پرداخت وجود ندارد.
+            مهلت پرداخت این سفارش به پایان رسیده است. جریمه‌ی عدم پرداخت را در{" "}
+            <Link
+              to="/penalties"
+              className="font-bold text-primary hover:underline"
+            >
+              صفحه‌ی جریمه‌ها
+            </Link>{" "}
+            ببینید.
           </p>
         )}
+
         {data.status === "paid" && (
           <p className="rounded-xl bg-success-soft px-4 py-3 text-sm text-success">
             پرداخت انجام شد. منتظر ارسال کالا توسط فروشنده باشید.
           </p>
         )}
+
         {data.status === "shipped" && (
           <div className="space-y-2 rounded-xl bg-primary-soft px-4 py-3 text-sm">
             <p className="text-primary">
               فروشنده کالا را ارسال کرده است. پس از دریافت، آن را تأیید کنید.
             </p>
+
             <button
               onClick={() => void confirm()}
               disabled={busy}
@@ -176,6 +200,7 @@ export default function SettlementDetail() {
             </button>
           </div>
         )}
+
         {data.status === "completed" && (
           <p className="rounded-xl bg-success-soft px-4 py-3 text-sm text-success">
             این خرید تکمیل شد.
@@ -199,11 +224,13 @@ export default function SettlementDetail() {
           className="space-y-4 rounded-2xl border border-line bg-surface p-5"
         >
           <h3 className="font-bold">نشانی ارسال</h3>
+
           {fields.map((f) => (
             <div key={f.name} className="space-y-1.5">
               <label htmlFor={f.name} className="block text-sm font-medium">
                 {f.label}
               </label>
+
               {f.multiline ? (
                 <textarea
                   id={f.name}
@@ -221,6 +248,7 @@ export default function SettlementDetail() {
                   className={`${inputClass} ${showError(f.name) ? "border-danger" : "border-line"}`}
                 />
               )}
+
               {showError(f.name) && (
                 <p role="alert" className="text-sm font-medium text-danger">
                   {showError(f.name)}
@@ -228,6 +256,7 @@ export default function SettlementDetail() {
               )}
             </div>
           ))}
+
           <button
             type="submit"
             disabled={busy}
@@ -238,18 +267,20 @@ export default function SettlementDetail() {
               : `ثبت نشانی و پرداخت ${formatToman(data.amount)}`}
           </button>
         </form>
-      ) : (
-        data.address && (
-          <section className="space-y-1 rounded-2xl border border-line bg-surface p-5 text-sm">
-            <h3 className="mb-2 font-bold">نشانی ارسال</h3>
-            <p>
-              {data.address.recipientName} • {data.address.phone}
-            </p>
-            <p className="text-muted">کد پستی: {data.address.postalCode}</p>
-            <p className="leading-7">{data.address.address}</p>
-          </section>
-        )
-      )}
+      ) : data.address ? (
+        <section className="space-y-1 rounded-2xl border border-line bg-surface p-5 text-sm">
+          <h3 className="mb-2 font-bold">نشانی ارسال</h3>
+          <p>
+            {data.address.recipientName} • {data.address.phone}
+          </p>
+          <p className="text-muted">کد پستی: {data.address.postalCode}</p>
+          <p className="leading-7">{data.address.address}</p>
+        </section>
+      ) : data.addressPurged ? (
+        <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">
+          نشانی ارسال پس از مدت نگهداری پاک شده است.
+        </p>
+      ) : null}
 
       <Link
         to="/settlements"
