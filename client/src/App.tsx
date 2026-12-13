@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
+
 import Layout from "./components/layout/Layout";
 import RoleGuard from "./components/auth/RoleGuard";
+
 import Home from "./pages/Home";
 import ActiveAuctions from "./pages/ActiveAuctions";
 import AuctionDetail from "./pages/AuctionDetail";
@@ -15,22 +17,29 @@ import TicketChat from "./pages/TicketChat";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Landing from "./pages/Landing";
+
 import SellerDashboard from "./pages/seller/SellerDashboard";
 import SellerAuctions from "./pages/seller/SellerAuctions";
 import NewAuction from "./pages/seller/NewAuction";
-import useTheme from "./hooks/useTheme";
-import { initialNotifications } from "./data/notifications";
-import { autoReplies } from "./data/ticketCategories";
-import { faNum } from "./utils/ticket";
+import SellerOrders from "./pages/seller/SellerOrders";
+
 import AdminHome from "./pages/admin/AdminHome";
 import AdminPenalties from "./pages/admin/AdminPenalties";
-import Penalties from "./pages/Penalties";
-import NotFound from "./pages/NotFound";
+import AdminCategories from "./pages/admin/AdminCategories";
 
+import Penalties from "./pages/Penalties";
 import PaymentGateway from "./pages/PaymentGateway";
 import SettlementDetail from "./pages/SettlementDetail";
 import Settlements from "./pages/Settlements";
-import SellerOrders from "./pages/seller/SellerOrders";
+import NotFound from "./pages/NotFound";
+
+import useTheme from "./hooks/useTheme";
+import useApi from "./hooks/useApi";
+
+import { initialNotifications } from "./data/notifications";
+import { autoReplies } from "./data/ticketCategories";
+
+import { faNum } from "./utils/ticket";
 
 import {
   fetchMe,
@@ -38,6 +47,8 @@ import {
   logoutRequest,
   registerRequest,
 } from "./api/auth";
+
+import { listCategories } from "./api/categories";
 
 import type { RegisterInput } from "./api/auth";
 
@@ -92,6 +103,9 @@ export default function App() {
   );
 
   const [dark, toggleTheme] = useTheme();
+
+  // دریافت دسته‌بندی‌ها از API
+  const categoriesApi = useApi((signal) => listCategories(signal), []);
 
   useEffect(() => save("favorites", favorites), [favorites]);
   useEffect(() => save("notifications", items), [items]);
@@ -336,6 +350,8 @@ export default function App() {
             tickets={tickets}
             onLogout={logout}
             notify={addNotification}
+            categories={categoriesApi.data ?? []}
+            reloadCategories={categoriesApi.reload}
             {...themeProps}
           />
         }
@@ -449,7 +465,17 @@ export default function App() {
           }
         />
 
-        {/* مسیر اختصاصی باید قبل از مسیر عمومی ادمین باشد */}
+        {/* مسیر اختصاصی مدیریت دسته‌بندی‌ها */}
+        <Route
+          path="/admin/categories"
+          element={
+            <RoleGuard role="admin">
+              <AdminCategories />
+            </RoleGuard>
+          }
+        />
+
+        {/* مسیر اختصاصی مدیریت جریمه‌ها */}
         <Route
           path="/admin/penalties"
           element={
@@ -459,6 +485,7 @@ export default function App() {
           }
         />
 
+        {/* مسیر عمومی مدیر */}
         <Route
           path="/admin/*"
           element={
