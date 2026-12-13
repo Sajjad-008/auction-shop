@@ -6,6 +6,7 @@ import type {
   PaymentStatus,
   SettlementsTable,
 } from "../../db/types.js";
+import { computeFine } from "../penalties/fine.js";
 import type { SimulatedGatewayStore } from "./gateway.js";
 
 export type SettlementRecord = Selectable<SettlementsTable> & {
@@ -14,12 +15,14 @@ export type SettlementRecord = Selectable<SettlementsTable> & {
 
 export interface PaymentRecord {
   id: number;
-  settlement_id: number;
+  kind: "settlement" | "penalty";
+  settlement_id: number | null;
+  penalty_id: number | null;
   gateway: string;
   gateway_reference: string;
   amount: number;
   status: PaymentStatus;
-  winner_id: number;
+  payer_id: number;
   auction_title: string;
 }
 
@@ -35,13 +38,28 @@ export type CompletionResult =
   | "failed"
   | "late"
   | "duplicate"
+  | "penalty_closed"
   | "already_succeeded"
   | "already_failed"
   | "unknown";
 
+export interface OverduePolicy {
+  fineMin: number;
+  fineMax: number;
+  reopenMinutes: number;
+  maxReopens: number;
+}
+
 export interface SettlementsRepository extends SimulatedGatewayStore {
   ensureSettlements(now: Date, deadlineHours: number): Promise<number>;
-  markDefaulted(now: Date): Promise<number>;
+  processOverdue(
+    now: Date,
+    policy: OverduePolicy,
+  ): Promise<{ defaulted: number; reopened: number }>;
+  applyRetention(
+    now: Date,
+    retentionHours: number,
+  ): Promise<{ hidden: number; purged: number }>;
   listForWinner(userId: number): Promise<SettlementRecord[]>;
   listForSeller(sellerId: number): Promise<SettlementRecord[]>;
   findById(id: number): Promise<SettlementRecord | undefined>;
@@ -75,27 +93,172 @@ export const createSettlementsRepository = (
   return {
     async ensureSettlements(now, deadlineHours) {
       const result = await sql`
-        insert into settlements (auction_id, seller_id, winner_id, amount, status, due_at)
+        insert into settlements (auction_id, seller_id, winner_id, amount, status, due_at, round)
         select a.id, a.seller_id, a.highest_bidder_id, a.highest_bid, 'awaiting_payment',
-               a.end_at + make_interval(hours => ${deadlineHours}::int)
+               a.end_at + make_interval(hours => ${deadlineHours}::int), a.round
         from auctions a
         where a.status = 'running'
           and a.end_at <= ${now}
           and a.highest_bidder_id is not null
           and a.bid_count > 0
-        on conflict (auction_id) do nothing
+        on conflict (auction_id, round) do nothing
       `.execute(db);
       return Number(result.numAffectedRows ?? 0);
     },
 
-    async markDefaulted(now) {
-      const result = await db
-        .updateTable("settlements")
-        .set({ status: "defaulted" })
-        .where("status", "=", "awaiting_payment")
-        .where("due_at", "<=", now)
+    async processOverdue(now, policy) {
+      let defaulted = 0;
+      let reopened = 0;
+
+      for (;;) {
+        const outcome = await db.transaction().execute(async (trx) => {
+          const settlement = await trx
+            .selectFrom("settlements")
+            .selectAll()
+            .where("status", "=", "awaiting_payment")
+            .where("due_at", "<=", now)
+            .orderBy("id")
+            .limit(1)
+            .forUpdate()
+            .skipLocked()
+            .executeTakeFirst();
+          if (!settlement) return undefined;
+
+          await trx
+            .updateTable("settlements")
+            .set({ status: "defaulted" })
+            .where("id", "=", settlement.id)
+            .execute();
+
+          const prior = await trx
+            .selectFrom("penalties")
+            .select(sql<number>`count(*)`.as("n"))
+            .where("user_id", "=", settlement.winner_id)
+            .where("status", "<>", "waived")
+            .executeTakeFirstOrThrow();
+          const fine = computeFine(settlement.amount, Number(prior.n), {
+            min: policy.fineMin,
+            max: policy.fineMax,
+          });
+
+          await trx
+            .insertInto("penalties")
+            .values({
+              user_id: settlement.winner_id,
+              settlement_id: settlement.id,
+              auction_id: settlement.auction_id,
+              amount: fine.amount,
+              rate_percent: fine.ratePercent,
+              created_at: now,
+            })
+            .execute();
+
+          if (fine.suspend) {
+            await trx
+              .updateTable("users")
+              .set({ status: "suspended" })
+              .where("id", "=", settlement.winner_id)
+              .execute();
+          }
+
+          await trx
+            .updateTable("bids")
+            .set({ status: "void" })
+            .where("auction_id", "=", settlement.auction_id)
+            .where("user_id", "=", settlement.winner_id)
+            .where("status", "=", "active")
+            .execute();
+
+          const auction = await trx
+            .selectFrom("auctions")
+            .select(["id", "round"])
+            .where("id", "=", settlement.auction_id)
+            .forUpdate()
+            .executeTakeFirstOrThrow();
+
+          const top = await trx
+            .selectFrom("bids")
+            .select(["user_id", "amount"])
+            .where("auction_id", "=", auction.id)
+            .where("status", "=", "active")
+            .orderBy("amount", "desc")
+            .limit(1)
+            .executeTakeFirst();
+          const remaining = await trx
+            .selectFrom("bids")
+            .select(sql<number>`count(*)`.as("n"))
+            .where("auction_id", "=", auction.id)
+            .where("status", "=", "active")
+            .executeTakeFirstOrThrow();
+
+          const canReopen = auction.round <= policy.maxReopens;
+
+          await trx
+            .updateTable("auctions")
+            .set({
+              highest_bid: top?.amount ?? null,
+              highest_bidder_id: top?.user_id ?? null,
+              bid_count: Number(remaining.n),
+              ...(canReopen
+                ? {
+                    round: auction.round + 1,
+                    end_at: new Date(
+                      now.getTime() + policy.reopenMinutes * 60_000,
+                    ),
+                  }
+                : {}),
+            })
+            .where("id", "=", auction.id)
+            .execute();
+
+          return { reopened: canReopen };
+        });
+
+        if (!outcome) break;
+        defaulted += 1;
+        if (outcome.reopened) reopened += 1;
+      }
+
+      return { defaulted, reopened };
+    },
+
+    async applyRetention(now, retentionHours) {
+      const cutoff = new Date(now.getTime() - retentionHours * 3_600_000);
+
+      const hidden = await db
+        .updateTable("auctions")
+        .set({ hidden_at: now })
+        .where("hidden_at", "is", null)
+        .where(
+          "id",
+          "in",
+          db
+            .selectFrom("settlements")
+            .select("auction_id")
+            .where("status", "in", ["paid", "shipped", "completed"])
+            .where("paid_at", "<=", cutoff),
+        )
         .executeTakeFirst();
-      return Number(result.numUpdatedRows);
+
+      const purged = await db
+        .updateTable("settlements")
+        .set({
+          recipient_name: null,
+          phone: null,
+          postal_code: null,
+          address: null,
+          purged_at: now,
+        })
+        .where("purged_at", "is", null)
+        .where("recipient_name", "is not", null)
+        .where("status", "in", ["shipped", "completed"])
+        .where(sql<boolean>`coalesce(completed_at, shipped_at) <= ${cutoff}`)
+        .executeTakeFirst();
+
+      return {
+        hidden: Number(hidden.numUpdatedRows),
+        purged: Number(purged.numUpdatedRows),
+      };
     },
 
     listForWinner: (userId) =>
@@ -139,23 +302,52 @@ export const createSettlementsRepository = (
         .execute();
     },
 
-    findPayment: (reference) =>
-      db
-        .selectFrom("payments as p")
-        .innerJoin("settlements as s", "s.id", "p.settlement_id")
-        .innerJoin("auctions as a", "a.id", "s.auction_id")
-        .select([
-          "p.id",
-          "p.settlement_id",
-          "p.gateway",
-          "p.gateway_reference",
-          "p.amount",
-          "p.status",
-          "s.winner_id",
-          "a.title as auction_title",
-        ])
-        .where("p.gateway_reference", "=", reference)
-        .executeTakeFirst(),
+    async findPayment(reference) {
+      const payment = await db
+        .selectFrom("payments")
+        .selectAll()
+        .where("gateway_reference", "=", reference)
+        .executeTakeFirst();
+      if (!payment) return undefined;
+
+      const common = {
+        id: payment.id,
+        settlement_id: payment.settlement_id,
+        penalty_id: payment.penalty_id,
+        gateway: payment.gateway,
+        gateway_reference: payment.gateway_reference,
+        amount: payment.amount,
+        status: payment.status,
+      };
+
+      if (payment.settlement_id !== null) {
+        const row = await db
+          .selectFrom("settlements as s")
+          .innerJoin("auctions as a", "a.id", "s.auction_id")
+          .select(["s.winner_id", "a.title"])
+          .where("s.id", "=", payment.settlement_id)
+          .executeTakeFirstOrThrow();
+        return {
+          ...common,
+          kind: "settlement",
+          payer_id: row.winner_id,
+          auction_title: row.title,
+        };
+      }
+
+      const row = await db
+        .selectFrom("penalties as f")
+        .innerJoin("auctions as a", "a.id", "f.auction_id")
+        .select(["f.user_id", "a.title"])
+        .where("f.id", "=", payment.penalty_id!)
+        .executeTakeFirstOrThrow();
+      return {
+        ...common,
+        kind: "penalty",
+        payer_id: row.user_id,
+        auction_title: row.title,
+      };
+    },
 
     async getGatewayState(reference) {
       const row = await db
@@ -199,6 +391,36 @@ export const createSettlementsRepository = (
         if (verified === "failed") {
           await close("failed");
           return "failed";
+        }
+
+        if (payment.penalty_id !== null) {
+          const penalty = await trx
+            .selectFrom("penalties")
+            .select(["id", "status"])
+            .where("id", "=", payment.penalty_id)
+            .forUpdate()
+            .executeTakeFirstOrThrow();
+
+          if (penalty.status === "paid") {
+            await close("failed");
+            return "duplicate";
+          }
+          if (penalty.status === "waived") {
+            await close("failed");
+            return "penalty_closed";
+          }
+          await close("succeeded");
+          await trx
+            .updateTable("penalties")
+            .set({ status: "paid", paid_at: now })
+            .where("id", "=", penalty.id)
+            .execute();
+          return "paid";
+        }
+
+        if (payment.settlement_id === null) {
+          await close("failed");
+          return "unknown";
         }
 
         const settlement = await trx

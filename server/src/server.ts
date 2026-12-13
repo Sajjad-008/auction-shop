@@ -14,6 +14,8 @@ import { createBiddingService } from "./modules/bidding/service.js";
 import { createSimulatedGateway } from "./modules/settlements/gateway.js";
 import { createSettlementsRepository } from "./modules/settlements/repository.js";
 import { createSettlementsService } from "./modules/settlements/service.js";
+import { createPenaltiesRepository } from "./modules/penalties/repository.js";
+import { createPenaltiesService } from "./modules/penalties/service.js";
 
 dotenv.config({ quiet: true });
 
@@ -52,10 +54,22 @@ const start = (): void => {
   const bidding = createBiddingService(createBiddingRepository(db));
 
   const settlementsRepo = createSettlementsRepository(db);
+  const gateway = createSimulatedGateway(settlementsRepo);
 
   const settlements = createSettlementsService(settlementsRepo, {
-    gateway: createSimulatedGateway(settlementsRepo),
+    gateway,
     deadlineHours: config.PAYMENT_DEADLINE_HOURS,
+    policy: {
+      fineMin: config.FINE_MIN_TOMAN,
+      fineMax: config.FINE_MAX_TOMAN,
+      reopenMinutes: config.REOPEN_MINUTES,
+      maxReopens: config.MAX_REOPENS,
+      retentionHours: config.RETENTION_HOURS,
+    },
+  });
+
+  const penalties = createPenaltiesService(createPenaltiesRepository(db), {
+    gateway,
   });
 
   const app = createApp({
@@ -66,6 +80,7 @@ const start = (): void => {
     auctions,
     bidding,
     settlements,
+    penalties,
   });
 
   const server = app.listen(config.PORT, () => {
@@ -76,8 +91,8 @@ const start = (): void => {
     settlements
       .sweep()
       .then((result) => {
-        if (result.created > 0 || result.defaulted > 0) {
-          logger.info("settlement_sweep", result);
+        if (Object.values(result).some((count) => count > 0)) {
+          logger.info("maintenance_sweep", result);
         }
       })
       .catch((error: unknown) => {

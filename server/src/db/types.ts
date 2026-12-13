@@ -58,6 +58,8 @@ export interface AuctionsTable {
   created_at: Generated<Date>;
   published_at: Date | null;
   end_at: Date | null;
+  round: Generated<number>;
+  hidden_at: Date | null;
 }
 
 export interface AuctionImagesTable {
@@ -75,6 +77,23 @@ export interface BidsTable {
   created_at: Generated<Date>;
 }
 
+export type PenaltyStatus = "unpaid" | "paid" | "waived";
+
+export interface PenaltiesTable {
+  id: Generated<number>;
+  user_id: number;
+  settlement_id: number;
+  auction_id: number;
+  amount: number;
+  rate_percent: number;
+  status: Generated<PenaltyStatus>;
+  created_at: Generated<Date>;
+  paid_at: Date | null;
+  waived_by: number | null;
+  waived_at: Date | null;
+  waive_reason: string | null;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -85,6 +104,7 @@ export interface Database {
   idempotency_keys: IdempotencyKeysTable;
   settlements: SettlementsTable;
   payments: PaymentsTable;
+  penalties: PenaltiesTable;
 }
 
 export interface SettlementsTable {
@@ -103,11 +123,13 @@ export interface SettlementsTable {
   paid_at: Date | null;
   shipped_at: Date | null;
   completed_at: Date | null;
+  round: Generated<number>;
+  purged_at: Date | null;
 }
 
 export interface PaymentsTable {
   id: Generated<number>;
-  settlement_id: number;
+  settlement_id: number | null;
   gateway: string;
   gateway_reference: string;
   gateway_outcome: GatewayOutcome | null;
@@ -115,6 +137,7 @@ export interface PaymentsTable {
   status: Generated<PaymentStatus>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  penalty_id: number | null;
 }
 
 export type UserRow = Selectable<UsersTable>;

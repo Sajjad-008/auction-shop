@@ -589,8 +589,8 @@ describe.skipIf(!url)("settlement API", () => {
       const { seller, winner, id } = await scenario();
       current = hours(60);
 
-      expect(await service.sweep()).toEqual({ created: 0, defaulted: 1 });
-      expect(await service.sweep()).toEqual({ created: 0, defaulted: 0 });
+      expect(await service.sweep()).toMatchObject({ created: 0, defaulted: 1 });
+      expect(await service.sweep()).toMatchObject({ created: 0, defaulted: 0 });
 
       const res = await winner.agent.get(`/api/v1/settlements/${id}`);
       expect(res.body.settlement.status).toBe("defaulted");

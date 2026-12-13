@@ -32,6 +32,8 @@ export interface AuctionSummary {
   endAt: string | null;
   status: string;
   createdAt: string;
+  round: number;
+  archived: boolean;
 }
 
 const imageUrl = (id: number): string => `/api/v1/auctions/${id}/image`;
@@ -48,6 +50,8 @@ const toSummary = (a: AuctionWithCategory): AuctionSummary => ({
   endAt: a.end_at ? a.end_at.toISOString() : null,
   status: a.status,
   createdAt: a.created_at.toISOString(),
+  round: a.round,
+  archived: a.hidden_at !== null,
 });
 
 const notFound = (): AppError =>
@@ -60,14 +64,14 @@ export const createAuctionsService = (
   const { moderator } = options;
   const now = options.now ?? (() => new Date());
 
-  const canView = (a: AuctionWithCategory, viewer?: PublicUser): boolean =>
-    a.status === "running" ||
-    (!!viewer && (viewer.id === a.seller_id || viewer.role === "admin"));
-
-  const mustFind = async (id: number): Promise<AuctionWithCategory> => {
-    const found = await repo.findAuction(id);
-    if (!found) throw notFound();
-    return found;
+  const canView = (a: AuctionWithCategory, viewer?: PublicUser): boolean => {
+    if (a.status === "running" && a.hidden_at === null) return true;
+    if (!viewer) return false;
+    return (
+      viewer.id === a.seller_id ||
+      viewer.role === "admin" ||
+      (a.status === "running" && viewer.id === a.highest_bidder_id)
+    );
   };
 
   const mustOwn = async (
@@ -76,6 +80,12 @@ export const createAuctionsService = (
   ): Promise<AuctionWithCategory> => {
     const found = await repo.findAuction(id);
     if (!found || found.seller_id !== seller.id) throw notFound();
+    return found;
+  };
+
+  const mustFind = async (id: number): Promise<AuctionWithCategory> => {
+    const found = await repo.findAuction(id);
+    if (!found) throw notFound();
     return found;
   };
 

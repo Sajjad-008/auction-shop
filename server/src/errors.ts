@@ -65,6 +65,10 @@ export const messages = {
   alreadyPaid: "این سفارش پیش‌تر پرداخت شده است.",
   paymentClosed: "این پرداخت دیگر قابل تغییر نیست.",
   paymentPending: "نتیجه‌ی پرداخت هنوز مشخص نشده است.",
+  penaltyNotFound: "جریمه‌ی مورد نظر یافت نشد.",
+  fineUnpaid: "تا پرداخت جریمه‌ی عدم پرداخت، امکان ثبت پیشنهاد وجود ندارد.",
+  bidderBarred: "شما به‌دلیل عدم پرداخت، از این مزایده محروم شده‌اید.",
+  suspendedUserNotFound: "حساب مسدودشده‌ای با این شناسه یافت نشد.",
 };
 
 export const sendError = (

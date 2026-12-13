@@ -29,9 +29,12 @@ export default function PaymentGateway() {
     setMessage("");
     try {
       const result = await submitPaymentResult(data.reference, outcome);
-      navigate(`/settlements/${result.settlementId}`, {
-        state: { payment: result.status },
-      });
+      navigate(
+        result.penaltyId !== null
+          ? "/penalties"
+          : `/settlements/${result.settlementId}`,
+        { state: { payment: result.status } },
+      );
     } catch (e) {
       setMessage(e instanceof ApiError ? e.message : GENERIC_ERROR);
       setBusy(false);
@@ -45,7 +48,9 @@ export default function PaymentGateway() {
       </p>
 
       <div className="space-y-1 text-center">
-        <p className="text-sm text-muted">پرداخت بابت</p>
+        <p className="text-sm text-muted">
+          {data.kind === "penalty" ? "جریمه‌ی عدم پرداخت برای" : "پرداخت بابت"}
+        </p>{" "}
         <p className="text-lg font-bold">{data.auctionTitle}</p>
         <p className="text-2xl font-bold text-primary">
           {formatToman(data.amount)}
@@ -82,10 +87,14 @@ export default function PaymentGateway() {
         <p className="text-center text-sm text-muted">
           این پرداخت بسته شده است.{" "}
           <Link
-            to={`/settlements/${data.settlementId}`}
+            to={
+              data.kind === "penalty"
+                ? "/penalties"
+                : `/settlements/${data.settlementId}`
+            }
             className="font-bold text-primary hover:underline"
           >
-            بازگشت به خرید
+            بازگشت
           </Link>
         </p>
       )}

@@ -28,6 +28,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [key, setKey] = useState<string | null>(null);
+  const [fineBlock, setFineBlock] = useState(false);
 
   const ended = isEnded(auction);
   const min = auction.minNextBid;
@@ -85,6 +86,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
     setValue(toEnglishDigits(e.target.value).slice(0, 12));
     resetConfirmation();
     setFeedback(null);
+    setFineBlock(false);
   };
 
   const ask = () => {
@@ -110,6 +112,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
     try {
       const receipt = await placeBid(auction.id, amount, key);
       setFeedback({ ok: true, message: "پیشنهاد شما ثبت شد." });
+      setFineBlock(false);
       notify({
         type: "bid",
         title: "پیشنهاد شما ثبت شد",
@@ -121,6 +124,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
       onPlaced();
     } catch (error) {
       if (error instanceof ApiError) {
+        setFineBlock(error.code === "FINE_UNPAID");
         setFeedback({ ok: false, message: error.message });
 
         if (error.code !== "NETWORK_ERROR") {
@@ -161,6 +165,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
             onClick={() => {
               setValue(String(min));
               setFeedback(null);
+              setFineBlock(false);
               resetConfirmation();
             }}
             className="font-medium text-primary hover:underline"
@@ -181,6 +186,15 @@ export default function BidForm({ auction, onPlaced }: Props) {
         >
           {feedback.message}
         </p>
+      )}
+
+      {fineBlock && (
+        <Link
+          to="/penalties"
+          className="block rounded-xl border border-line px-4 py-3 text-center text-sm font-bold text-primary transition-colors hover:bg-hover active:bg-primary-soft"
+        >
+          مشاهده و پرداخت جریمه‌ها
+        </Link>
       )}
 
       {confirming ? (

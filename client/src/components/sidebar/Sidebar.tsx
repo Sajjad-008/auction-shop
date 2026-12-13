@@ -19,6 +19,7 @@ import type { LucideIcon } from "lucide-react";
 import { categories } from "../../data/categories";
 import type { User } from "../../types";
 import { roleLabels } from "../../utils/paths";
+import { Scale } from "lucide-react";
 
 interface ItemProps {
   to: string;
@@ -115,6 +116,12 @@ export default function Sidebar({
               end
               icon={ShieldCheck}
               label="بررسی مزایده‌ها"
+              onClick={onClose}
+            />
+            <Item
+              to="/admin/penalties"
+              icon={Scale}
+              label="جریمه‌ها و حساب‌ها"
               onClick={onClose}
             />
 
@@ -219,6 +226,12 @@ export default function Sidebar({
               to="/settlements"
               icon={Package}
               label="خریدهای من"
+              onClick={onClose}
+            />
+            <Item
+              to="/penalties"
+              icon={Scale}
+              label="جریمه‌ها"
               onClick={onClose}
             />
             <Item

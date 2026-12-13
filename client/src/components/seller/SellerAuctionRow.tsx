@@ -70,6 +70,12 @@ export default function SellerAuctionRow({ auction, onDelete }: Props) {
             </span>
           )}
 
+          {auction.archived && (
+            <span className="rounded-full bg-line px-3 py-1 text-xs font-bold text-muted">
+              بایگانی‌شده
+            </span>
+          )}
+
           {auction.status === "running" && auction.endAt && (
             <CountdownTimer endAt={auction.endAt} />
           )}

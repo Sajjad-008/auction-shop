@@ -23,6 +23,8 @@ import { initialNotifications } from "./data/notifications";
 import { autoReplies } from "./data/ticketCategories";
 import { faNum } from "./utils/ticket";
 import AdminHome from "./pages/admin/AdminHome";
+import AdminPenalties from "./pages/admin/AdminPenalties";
+import Penalties from "./pages/Penalties";
 import NotFound from "./pages/NotFound";
 
 import PaymentGateway from "./pages/PaymentGateway";
@@ -433,6 +435,26 @@ export default function App() {
           element={
             <RoleGuard role="seller">
               <SellerOrders />
+            </RoleGuard>
+          }
+        />
+
+        {/* صفحات جریمه‌ها */}
+        <Route
+          path="/penalties"
+          element={
+            <RoleGuard role="buyer">
+              <Penalties />
+            </RoleGuard>
+          }
+        />
+
+        {/* مسیر اختصاصی باید قبل از مسیر عمومی ادمین باشد */}
+        <Route
+          path="/admin/penalties"
+          element={
+            <RoleGuard role="admin">
+              <AdminPenalties />
             </RoleGuard>
           }
         />

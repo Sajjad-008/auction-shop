@@ -147,6 +147,16 @@ export default function AuctionDetail() {
           </p>
         )}
 
+        {data.round > 1 && (
+          <p
+            role="status"
+            className="rounded-xl bg-primary-soft px-4 py-3 text-sm font-medium text-primary"
+          >
+            این مزایده به‌دلیل عدم پرداخت برنده‌ی قبلی دوباره باز شده است (دور{" "}
+            {data.round.toLocaleString("fa-IR")}).
+          </p>
+        )}
+
         {data.myStatus && (
           <p
             className={`rounded-xl px-4 py-3 text-sm font-medium ${myStatusText[data.myStatus].cls}`}
