@@ -16,7 +16,9 @@ const payment = {
   amount: 2_000_000,
   status: "pending" as const,
   auctionTitle: "ساعت مچی کلاسیک",
-  settlementId: 7,
+  kind: "settlement" as const,
+  settlementId: 7 as number | null,
+  penaltyId: null as number | null,
 };
 
 const renderPage = () =>
@@ -25,6 +27,7 @@ const renderPage = () =>
       <Routes>
         <Route path="/pay/:ref" element={<PaymentGateway />} />
         <Route path="/settlements/:id" element={<p>صفحه‌ی خرید</p>} />
+        <Route path="/penalties" element={<p>صفحه‌ی جریمه‌ها</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -47,6 +50,7 @@ describe("PaymentGateway", () => {
     vi.mocked(submitPaymentResult).mockResolvedValue({
       status: "succeeded",
       settlementId: 7,
+      penaltyId: null,
     });
     renderPage();
 
@@ -65,6 +69,7 @@ describe("PaymentGateway", () => {
     vi.mocked(submitPaymentResult).mockResolvedValue({
       status: "failed",
       settlementId: 7,
+      penaltyId: null,
     });
     renderPage();
 
@@ -77,6 +82,29 @@ describe("PaymentGateway", () => {
       expect(submitPaymentResult).toHaveBeenCalledWith("abc-12345", "failure"),
     );
     expect(await screen.findByText("صفحه‌ی خرید")).toBeInTheDocument();
+  });
+
+  it("returns to the fines page after paying a fine", async () => {
+    vi.mocked(getPayment).mockResolvedValue({
+      ...payment,
+      kind: "penalty",
+      settlementId: null,
+      penaltyId: 3,
+    });
+    vi.mocked(submitPaymentResult).mockResolvedValue({
+      status: "succeeded",
+      settlementId: null,
+      penaltyId: 3,
+    });
+    renderPage();
+
+    expect(await screen.findByText(/جریمه/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: /پرداخت موفق/ }),
+    );
+
+    expect(await screen.findByText("صفحه‌ی جریمه‌ها")).toBeInTheDocument();
   });
 
   it("shows the server message and stays on the page when the result is rejected", async () => {

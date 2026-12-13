@@ -112,6 +112,26 @@ describe("BidForm for a buyer", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/ثبت شد/);
   });
 
+  it("points to the fines page when an unpaid fine blocks bidding", async () => {
+    vi.mocked(placeBid).mockRejectedValue(
+      new ApiError(
+        403,
+        "FINE_UNPAID",
+        "تا پرداخت جریمه‌ی عدم پرداخت، امکان ثبت پیشنهاد وجود ندارد.",
+      ),
+    );
+    renderForm(userWith("buyer"));
+
+    const user = await typeAmount("1000000");
+    await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
+    await user.click(screen.getByRole("button", { name: /تأیید/ }));
+
+    expect(await screen.findByRole("link", { name: /جریمه/ })).toHaveAttribute(
+      "href",
+      "/penalties",
+    );
+  });
+
   it("does not call the server for an amount below the minimum", async () => {
     renderForm(userWith("buyer"));
     const user = await typeAmount("500000");

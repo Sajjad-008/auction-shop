@@ -29,5 +29,7 @@ export const makeAuction = (overrides: Partial<Auction> = {}): Auction => ({
   endAt: minutesFromNow(60),
   status: "running",
   createdAt: minutesFromNow(-60),
+  round: 1,
+  archived: false,
   ...overrides,
 });
