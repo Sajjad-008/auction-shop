@@ -89,4 +89,19 @@ describe("loadDatabaseConfig", () => {
       loadConfig({ ...valid, FINE_MIN_TOMAN: "500", FINE_MAX_TOMAN: "100" }),
     ).toThrowError(/FINE_MIN_TOMAN/);
   });
+  it("leaves the optional AI moderation disabled by default", () => {
+    const config = loadConfig(valid);
+    expect(config.AI_MODERATION_URL).toBeUndefined();
+    expect(config.AI_MODERATION_MODEL).toBeUndefined();
+    expect(config.AI_MODERATION_TIMEOUT_MS).toBe(5000);
+  });
+
+  it("rejects an invalid AI moderation URL or timeout", () => {
+    expect(() =>
+      loadConfig({ ...valid, AI_MODERATION_URL: "not a url" }),
+    ).toThrowError(/AI_MODERATION_URL/);
+    expect(() =>
+      loadConfig({ ...valid, AI_MODERATION_TIMEOUT_MS: "10" }),
+    ).toThrowError(/AI_MODERATION_TIMEOUT_MS/);
+  });
 });

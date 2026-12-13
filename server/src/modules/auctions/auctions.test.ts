@@ -17,6 +17,8 @@ import type { ContentModerator } from "../moderation/moderator.js";
 import { normalizeText } from "../moderation/normalize.js";
 import { createAuctionsRepository } from "./repository.js";
 import { createAuctionsService } from "./service.js";
+import { createCategoriesRepository } from "../categories/repository.js";
+import { createCategoriesService } from "../categories/service.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -32,7 +34,7 @@ const cheap = { N: 1024, r: 8, p: 1 };
 
 const goodAuction = {
   title: "ساعت مچی کلاسیک رترو",
-  category: "collectibles",
+  category: "watches",
   description:
     "ساعت مچی کلاسیک با بدنه‌ی استیل و مکانیزم اتوماتیک، همراه با جعبه‌ی اصلی.",
   startPrice: 1_000_000,
@@ -80,6 +82,7 @@ describe.skipIf(!url)("catalog API", () => {
         moderator,
         now: () => NOW,
       }),
+      categories: createCategoriesService(createCategoriesRepository(db)),
       authRateLimit: { windowMs: 60_000, limit: 1000 },
     });
 
@@ -167,19 +170,21 @@ describe.skipIf(!url)("catalog API", () => {
   });
 
   describe("GET /categories", () => {
-    it("lists the seeded categories", async () => {
+    it("lists the category tree", async () => {
       const res = await request(app).get("/api/v1/categories");
       expect(res.status).toBe(200);
-      const slugs = res.body.categories
-        .map((c: { slug: string }) => c.slug)
-        .sort();
-      expect(slugs).toEqual([
-        "art",
-        "cars",
-        "collectibles",
-        "decor",
-        "electronics",
-      ]);
+      const slugs = res.body.categories.map((c: { slug: string }) => c.slug);
+      expect(slugs).toEqual(
+        expect.arrayContaining([
+          "electronics",
+          "collectibles",
+          "decor",
+          "art",
+          "cars",
+          "watches",
+          "phones",
+        ]),
+      );
     });
   });
 
@@ -194,7 +199,8 @@ describe.skipIf(!url)("catalog API", () => {
       expect(res.status).toBe(201);
       expect(res.body.auction).toMatchObject({
         title: goodAuction.title,
-        category: "collectibles",
+        category: "watches",
+        categoryName: "ساعت مچی و جیبی",
         status: "running",
         startPrice: 1_000_000,
         currentPrice: 1_000_000,
