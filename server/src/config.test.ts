@@ -74,4 +74,19 @@ describe("loadDatabaseConfig", () => {
   it("rejects a missing DATABASE_URL", () => {
     expect(() => loadDatabaseConfig({})).toThrowError(/DATABASE_URL/);
   });
+  it("has defaults for the penalty, re-opening and retention policy", () => {
+    expect(loadConfig(valid)).toMatchObject({
+      FINE_MIN_TOMAN: 100_000,
+      FINE_MAX_TOMAN: 10_000_000,
+      REOPEN_MINUTES: 1440,
+      MAX_REOPENS: 2,
+      RETENTION_HOURS: 72,
+    });
+  });
+
+  it("rejects a fine range whose minimum is above the maximum", () => {
+    expect(() =>
+      loadConfig({ ...valid, FINE_MIN_TOMAN: "500", FINE_MAX_TOMAN: "100" }),
+    ).toThrowError(/FINE_MIN_TOMAN/);
+  });
 });
