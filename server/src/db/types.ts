@@ -35,6 +35,10 @@ export interface CategoriesTable {
   slug: string;
   name: string;
   parent_id: number | null;
+  position: Generated<number>;
+  is_active: Generated<boolean>;
+  path: Generated<string>;
+  depth: Generated<number>;
 }
 
 export interface AuctionsTable {

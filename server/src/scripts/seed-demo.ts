@@ -24,7 +24,7 @@ interface DemoAuction {
 const demo: DemoAuction[] = [
   {
     title: "ساعت مچی کلاسیک رترو",
-    category: "collectibles",
+    category: "watches",
     description:
       "ساعت مچی کلاسیک با بدنه‌ی استیل و مکانیزم اتوماتیک. وضعیت عالی، همراه با جعبه‌ی اصلی و کارت گارانتی.",
     startPrice: 10_000_000,
@@ -35,7 +35,7 @@ const demo: DemoAuction[] = [
   },
   {
     title: "گوشی هوشمند پرچمدار",
-    category: "electronics",
+    category: "phones",
     description:
       "گوشی هوشمند پرچمدار با ۲۵۶ گیگ حافظه، بدون خط و خش، همراه با تمام ملحقات و گارانتی معتبر.",
     startPrice: 35_000_000,
@@ -46,7 +46,7 @@ const demo: DemoAuction[] = [
   },
   {
     title: "دوربین آنالوگ قدیمی",
-    category: "collectibles",
+    category: "cameras",
     description:
       "دوربین آنالوگ فیلمی کلکسیونی، سالم و آماده‌ی عکاسی. همراه با کیف چرمی اصلی.",
     startPrice: 7_000_000,
@@ -57,7 +57,7 @@ const demo: DemoAuction[] = [
   },
   {
     title: "فرش دستباف کاشان",
-    category: "decor",
+    category: "rugs",
     description:
       "فرش دستباف کاشان، ابعاد ۶ متری، با طرح لچک‌ترنج و رنگ‌بندی سنتی.",
     startPrice: 38_000_000,
@@ -68,7 +68,7 @@ const demo: DemoAuction[] = [
   },
   {
     title: "هدفون حرفه‌ای استودیویی",
-    category: "electronics",
+    category: "headphones",
     description:
       "هدفون استودیویی با کیفیت صدای بالا، مناسب میکس و مانیتورینگ. بدون استفاده‌ی زیاد.",
     startPrice: 4_000_000,
@@ -79,7 +79,7 @@ const demo: DemoAuction[] = [
   },
   {
     title: "تابلوی نقاشی رنگ‌روغن",
-    category: "art",
+    category: "paintings",
     description:
       "تابلوی نقاشی رنگ‌روغن روی بوم، ابعاد ۷۰ در ۱۰۰ سانتی‌متر، همراه با قاب چوبی.",
     startPrice: 14_000_000,

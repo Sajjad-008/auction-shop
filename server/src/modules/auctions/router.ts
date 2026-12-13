@@ -33,7 +33,11 @@ export const createCategoriesRouter = ({ service }: Deps) => {
   const router = Router();
 
   router.get("/", async (_req, res) => {
-    res.json({ categories: await service.listCategories() });
+    const categoriesService = service as AuctionsService & {
+      listCategories: () => Promise<unknown[]>;
+    };
+
+    res.json({ categories: await categoriesService.listCategories() });
   });
 
   return router;

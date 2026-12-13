@@ -9,6 +9,7 @@ import type {
 
 export type AuctionWithCategory = AuctionRow & {
   category_slug: string;
+  category_name: string;
 };
 
 export type MyBidRow = AuctionWithCategory & {
@@ -55,6 +56,7 @@ export interface PendingRecord {
   title: string;
   description: string;
   categorySlug: string;
+  categoryName: string;
   sellerName: string;
   createdAt: Date;
 }
@@ -117,7 +119,7 @@ export const createAuctionsRepository = (
       .selectFrom("auctions as a")
       .innerJoin("categories as c", "c.id", "a.category_id")
       .selectAll("a")
-      .select("c.slug as category_slug");
+      .select(["c.slug as category_slug", "c.name as category_name"]);
 
   return {
     listCategories: () =>
@@ -164,8 +166,17 @@ export const createAuctionsRepository = (
         .where("a.status", "=", "running")
         .where("a.hidden_at", "is", null);
 
-      if (filters.category)
-        query = query.where("c.slug", "=", filters.category);
+      if (filters.category) {
+        const node = await db
+          .selectFrom("categories")
+          .select("path")
+          .where("slug", "=", filters.category)
+          .executeTakeFirst();
+
+        if (!node) return { rows: [], total: 0 };
+
+        query = query.where("c.path", "like", `${node.path}%`);
+      }
 
       for (const word of filters.words) {
         query = query.where("a.search_text", "like", `%${escapeLike(word)}%`);
@@ -179,7 +190,7 @@ export const createAuctionsRepository = (
 
       const rows = await query
         .selectAll("a")
-        .select("c.slug as category_slug")
+        .select(["c.slug as category_slug", "c.name as category_name"])
         .orderBy(orderBy[filters.sort])
         .limit(filters.pageSize)
         .offset((filters.page - 1) * filters.pageSize)
@@ -205,9 +216,9 @@ export const createAuctionsRepository = (
         .innerJoin("bids as b", "b.auction_id", "a.id")
         .where("b.user_id", "=", userId)
         .where("b.status", "=", "active")
-        .groupBy(["a.id", "c.slug"])
+        .groupBy(["a.id", "c.slug", "c.name"])
         .selectAll("a")
-        .select("c.slug as category_slug")
+        .select(["c.slug as category_slug", "c.name as category_name"])
         .select((eb) => eb.fn.max("b.amount").as("my_best_bid"))
         .orderBy("a.id", "desc")
         .execute(),
@@ -224,6 +235,7 @@ export const createAuctionsRepository = (
           "a.description",
           "a.created_at",
           "c.slug as category_slug",
+          "c.name as category_name",
           "u.name as seller_name",
         ])
         .orderBy("a.id")
@@ -234,6 +246,7 @@ export const createAuctionsRepository = (
         title: row.title,
         description: row.description,
         categorySlug: row.category_slug,
+        categoryName: row.category_name,
         sellerName: row.seller_name,
         createdAt: row.created_at,
       }));

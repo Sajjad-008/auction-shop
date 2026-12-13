@@ -18,6 +18,15 @@ const schema = z.object({
   REOPEN_MINUTES: z.coerce.number().int().min(1).max(10_080).default(1440),
   MAX_REOPENS: z.coerce.number().int().min(0).max(10).default(2),
   RETENTION_HOURS: z.coerce.number().int().min(1).max(8760).default(72),
+  AI_MODERATION_URL: z.string().url().optional(),
+  AI_MODERATION_KEY: z.string().min(1).optional(),
+  AI_MODERATION_MODEL: z.string().min(1).optional(),
+  AI_MODERATION_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(500)
+    .max(30_000)
+    .default(5000),
 });
 
 export type Config = z.infer<typeof schema>;
