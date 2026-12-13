@@ -21,6 +21,7 @@ export const makeAuction = (overrides: Partial<Auction> = {}): Auction => ({
   id: 1,
   title: "ساعت مچی کلاسیک",
   category: "electronics",
+  categoryName: "الکترونیک",
   image: null,
   startPrice: 1_000_000,
   bidStep: 100_000,
