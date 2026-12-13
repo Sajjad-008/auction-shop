@@ -18,7 +18,9 @@ export type RejectionReason =
   | "ENDED"
   | "ALREADY_HIGHEST"
   | "TOO_LOW"
-  | "KEY_REUSED";
+  | "KEY_REUSED"
+  | "FINE_UNPAID"
+  | "BARRED";
 
 export type PlaceBidOutcome =
   | { kind: "placed"; response: BidResponse }
@@ -84,6 +86,27 @@ export const createBiddingRepository = (
               response: JSON.parse(existing.response) as BidResponse,
             };
           }
+
+          const unpaidFine = await trx
+            .selectFrom("penalties")
+            .select("id")
+            .where("user_id", "=", userId)
+            .where("status", "=", "unpaid")
+            .limit(1)
+            .executeTakeFirst();
+          if (unpaidFine)
+            throw new Rollback({ kind: "rejected", reason: "FINE_UNPAID" });
+
+          const barred = await trx
+            .selectFrom("settlements")
+            .select("id")
+            .where("auction_id", "=", auctionId)
+            .where("winner_id", "=", userId)
+            .where("status", "=", "defaulted")
+            .limit(1)
+            .executeTakeFirst();
+          if (barred)
+            throw new Rollback({ kind: "rejected", reason: "BARRED" });
 
           const updated = await trx
             .updateTable("auctions")

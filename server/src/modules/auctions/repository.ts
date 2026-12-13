@@ -161,7 +161,8 @@ export const createAuctionsRepository = (
       let query = db
         .selectFrom("auctions as a")
         .innerJoin("categories as c", "c.id", "a.category_id")
-        .where("a.status", "=", "running");
+        .where("a.status", "=", "running")
+        .where("a.hidden_at", "is", null);
 
       if (filters.category)
         query = query.where("c.slug", "=", filters.category);

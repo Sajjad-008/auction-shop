@@ -22,6 +22,10 @@ const toError = (outcome: Rejected): AppError => {
       return new AppError(409, "ALREADY_HIGHEST", messages.alreadyHighest);
     case "KEY_REUSED":
       return new AppError(422, "IDEMPOTENCY_KEY_REUSED", messages.keyReused);
+    case "FINE_UNPAID":
+      return new AppError(403, "FINE_UNPAID", messages.fineUnpaid);
+    case "BARRED":
+      return new AppError(403, "BIDDER_BARRED", messages.bidderBarred);
     case "TOO_LOW": {
       const minimum = outcome.minNextBid ?? 0;
       return new AppError(

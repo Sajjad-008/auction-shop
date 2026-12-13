@@ -10,7 +10,14 @@ const schema = z.object({
   LOG_LEVEL: z
     .enum(["debug", "info", "warn", "error", "silent"])
     .default("info"),
+
   PAYMENT_DEADLINE_HOURS: z.coerce.number().int().min(1).max(720).default(48),
+
+  FINE_MIN_TOMAN: z.coerce.number().int().min(1).default(100_000),
+  FINE_MAX_TOMAN: z.coerce.number().int().min(1).default(10_000_000),
+  REOPEN_MINUTES: z.coerce.number().int().min(1).max(10_080).default(1440),
+  MAX_REOPENS: z.coerce.number().int().min(0).max(10).default(2),
+  RETENTION_HOURS: z.coerce.number().int().min(1).max(8760).default(72),
 });
 
 export type Config = z.infer<typeof schema>;
@@ -31,7 +38,14 @@ const fail = (error: z.ZodError): never => {
 
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   const result = schema.safeParse(env);
-  return result.success ? result.data : fail(result.error);
+
+  if (!result.success) return fail(result.error);
+
+  if (result.data.FINE_MIN_TOMAN > result.data.FINE_MAX_TOMAN) {
+    throw new ConfigError(["FINE_MIN_TOMAN", "FINE_MAX_TOMAN"]);
+  }
+
+  return result.data;
 };
 
 const databaseSchema = schema.pick({ DATABASE_URL: true });

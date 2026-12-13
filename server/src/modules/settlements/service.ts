@@ -3,14 +3,31 @@ import type { SettlementStatus } from "../../db/types.js";
 import { AppError, messages } from "../../errors.js";
 import type { PublicUser } from "../identity/service.js";
 import type { SimulatedGateway } from "./gateway.js";
-import type { SettlementRecord, SettlementsRepository } from "./repository.js";
+import type {
+  OverduePolicy,
+  SettlementRecord,
+  SettlementsRepository,
+} from "./repository.js";
 import type { AddressInput } from "./schemas.js";
+
+export interface SettlementPolicy extends OverduePolicy {
+  retentionHours: number;
+}
 
 export interface SettlementsOptions {
   gateway: SimulatedGateway;
   now?: () => Date;
   deadlineHours?: number;
+  policy?: Partial<SettlementPolicy>;
 }
+
+const DEFAULT_POLICY: SettlementPolicy = {
+  fineMin: 100_000,
+  fineMax: 10_000_000,
+  reopenMinutes: 1440,
+  maxReopens: 2,
+  retentionHours: 72,
+};
 
 const PAID_STATES: SettlementStatus[] = ["paid", "shipped", "completed"];
 
@@ -35,6 +52,7 @@ export const createSettlementsService = (
   const { gateway } = options;
   const now = options.now ?? (() => new Date());
   const deadlineHours = options.deadlineHours ?? 48;
+  const policy: SettlementPolicy = { ...DEFAULT_POLICY, ...options.policy };
 
   const ensure = () => repo.ensureSettlements(now(), deadlineHours);
 
@@ -49,12 +67,14 @@ export const createSettlementsService = (
     auctionTitle: s.auction_title,
     amount: s.amount,
     status: s.status,
+    round: s.round,
     dueAt: s.due_at.toISOString(),
     createdAt: s.created_at.toISOString(),
     paidAt: iso(s.paid_at),
     shippedAt: iso(s.shipped_at),
     completedAt: iso(s.completed_at),
     hasAddress: s.recipient_name !== null,
+    addressPurged: s.purged_at !== null,
     address:
       s.recipient_name !== null && canSeeAddress(s, viewer)
         ? {
@@ -139,13 +159,15 @@ export const createSettlementsService = (
 
     async getPayment(reference: string, user: PublicUser) {
       const payment = await repo.findPayment(reference);
-      if (!payment || payment.winner_id !== user.id) throw paymentNotFound();
+      if (!payment || payment.payer_id !== user.id) throw paymentNotFound();
       return {
         reference: payment.gateway_reference,
         amount: payment.amount,
         status: payment.status,
         auctionTitle: payment.auction_title,
+        kind: payment.kind,
         settlementId: payment.settlement_id,
+        penaltyId: payment.penalty_id,
       };
     },
 
@@ -155,17 +177,20 @@ export const createSettlementsService = (
       outcome: "success" | "failure",
     ) {
       const payment = await repo.findPayment(reference);
-      if (!payment || payment.winner_id !== user.id) throw paymentNotFound();
-      const settlementId = payment.settlement_id;
+      if (!payment || payment.payer_id !== user.id) throw paymentNotFound();
+      const target = {
+        settlementId: payment.settlement_id,
+        penaltyId: payment.penalty_id,
+      };
 
       if (payment.status === "succeeded") {
         if (outcome === "success")
-          return { status: "succeeded" as const, settlementId };
+          return { status: "succeeded" as const, ...target };
         throw new AppError(409, "PAYMENT_CLOSED", messages.paymentClosed);
       }
       if (payment.status === "failed") {
         if (outcome === "failure")
-          return { status: "failed" as const, settlementId };
+          return { status: "failed" as const, ...target };
         throw new AppError(409, "PAYMENT_CLOSED", messages.paymentClosed);
       }
 
@@ -184,14 +209,16 @@ export const createSettlementsService = (
       switch (result) {
         case "paid":
         case "already_succeeded":
-          return { status: "succeeded" as const, settlementId };
+          return { status: "succeeded" as const, ...target };
         case "failed":
         case "already_failed":
-          return { status: "failed" as const, settlementId };
+          return { status: "failed" as const, ...target };
         case "late":
           throw deadlinePassed();
         case "duplicate":
           throw alreadyPaid();
+        case "penalty_closed":
+          throw invalidState();
         default:
           throw paymentNotFound();
       }
@@ -219,8 +246,12 @@ export const createSettlementsService = (
 
     async sweep() {
       const created = await ensure();
-      const defaulted = await repo.markDefaulted(now());
-      return { created, defaulted };
+      const { defaulted, reopened } = await repo.processOverdue(now(), policy);
+      const { hidden, purged } = await repo.applyRetention(
+        now(),
+        policy.retentionHours,
+      );
+      return { created, defaulted, reopened, hidden, purged };
     },
   };
 };
