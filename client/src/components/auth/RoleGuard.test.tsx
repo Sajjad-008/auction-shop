@@ -10,7 +10,11 @@ const userWith = (role: Role): User => ({
   role,
 });
 
-const renderGuard = (user: User | null, role: Role, guestOk = false) => {
+const renderGuard = (
+  user: User | null,
+  role: Role | Role[],
+  guestOk = false,
+) => {
   // RoleGuard فقط به user نیاز دارد
   const context = { user } as unknown as AppContext;
   return render(
@@ -58,5 +62,16 @@ describe("RoleGuard", () => {
     renderGuard(userWith("buyer"), "admin");
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.queryByText("محتوای محافظت‌شده")).not.toBeInTheDocument();
+  });
+
+  it("accepts any of several roles", () => {
+    renderGuard(userWith("buyer"), ["buyer", "seller"]);
+    expect(screen.getByText("محتوای محافظت‌شده")).toBeInTheDocument();
+  });
+
+  it("refuses a role that is not in the list, such as an administrator", () => {
+    renderGuard(userWith("admin"), ["buyer", "seller", "support"]);
+    expect(screen.queryByText("محتوای محافظت‌شده")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
   });
 });

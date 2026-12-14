@@ -84,4 +84,40 @@ describe("LandingShowcase", () => {
       "/auctions",
     );
   });
+
+  it("slides when there are more cards than columns, with decorative copies that cannot be focused", () => {
+    const { container } = renderSection(
+      Array.from({ length: 6 }, (_, i) => auction(i + 1, 200 + i * 10)),
+    );
+    expect(container.querySelector(".showcase-track")).not.toBeNull();
+
+    const clones = container.querySelectorAll(".showcase-clone");
+    expect(clones).toHaveLength(6);
+    clones.forEach((clone) => {
+      expect(clone).toHaveAttribute("aria-hidden", "true");
+      clone
+        .querySelectorAll("a")
+        .forEach((link) => expect(link).toHaveAttribute("tabindex", "-1"));
+    });
+  });
+
+  it("does not slide with three cards or fewer", () => {
+    const { container } = renderSection([
+      auction(1, 300),
+      auction(2, 400),
+      auction(3, 500),
+    ]);
+    expect(container.querySelector(".showcase-track")).toBeNull();
+    expect(container.querySelectorAll(".showcase-clone")).toHaveLength(0);
+  });
+
+  it("sets the speed from the number of cards", () => {
+    const { container } = renderSection(
+      Array.from({ length: 6 }, (_, i) => auction(i + 1, 200 + i * 10)),
+    );
+    expect(
+      (container.querySelector(".showcase-track") as HTMLElement).style
+        .animationDuration,
+    ).toBe("30s");
+  });
 });
