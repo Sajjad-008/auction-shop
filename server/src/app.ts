@@ -29,6 +29,8 @@ import { createPenaltiesRouter } from "./modules/penalties/router.js";
 import type { PenaltiesService } from "./modules/penalties/service.js";
 import { createCategoriesRouter } from "./modules/categories/router.js";
 import type { CategoriesService } from "./modules/categories/service.js";
+import { createTicketsRouter } from "./modules/tickets/router.js";
+import type { TicketsService } from "./modules/tickets/service.js";
 
 export interface AppDeps {
   config: Config;
@@ -42,6 +44,7 @@ export interface AppDeps {
   bidRateLimit?: { windowMs: number; limit: number };
   settlements?: SettlementsService;
   penalties?: PenaltiesService;
+  tickets?: TicketsService;
 }
 
 const DEFAULT_AUTH_LIMITS = { windowMs: 15 * 60 * 1000, limit: 20 };
@@ -59,6 +62,7 @@ export const createApp = ({
   bidRateLimit = DEFAULT_BID_LIMITS,
   settlements,
   penalties,
+  tickets,
 }: AppDeps): Express => {
   const app = express();
 
@@ -119,6 +123,10 @@ export const createApp = ({
 
     if (penalties) {
       app.use("/api/v1", createPenaltiesRouter({ service: penalties, auth }));
+    }
+
+    if (tickets) {
+      app.use("/api/v1", createTicketsRouter({ service: tickets, auth }));
     }
   }
 

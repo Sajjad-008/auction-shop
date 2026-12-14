@@ -7,12 +7,18 @@ import { createIdentityRepository } from "../modules/identity/repository.js";
 dotenv.config({ quiet: true });
 
 const run = async (): Promise<number> => {
-  const [email, name] = process.argv.slice(2);
-  const password = process.env.ADMIN_PASSWORD;
+  const [role, email, name] = process.argv.slice(2);
+  const password = process.env.STAFF_PASSWORD ?? process.env.ADMIN_PASSWORD;
 
-  if (!email || !name || !password || password.length < 8) {
+  if (
+    (role !== "admin" && role !== "support") ||
+    !email ||
+    !name ||
+    !password ||
+    password.length < 8
+  ) {
     console.error(
-      'Usage: set ADMIN_PASSWORD (at least 8 characters), then: npm run create-admin -- <email> "<name>"',
+      'Usage: set STAFF_PASSWORD (at least 8 characters), then: npm run create-admin -- <email> "<name>"  or  npm run create-support -- <email> "<name>"',
     );
     return 1;
   }
@@ -31,9 +37,9 @@ const run = async (): Promise<number> => {
       name: name.trim(),
       email: normalized,
       passwordHash: await hashPassword(password),
-      role: "admin",
+      role,
     });
-    console.log(`Administrator created: ${normalized}`);
+    console.log(`Created ${role}: ${normalized}`);
     return 0;
   } finally {
     await db.destroy();

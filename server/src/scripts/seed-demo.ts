@@ -112,7 +112,7 @@ const run = async (): Promise<number> => {
     const addUser = async (
       name: string,
       email: string,
-      role: "buyer" | "seller",
+      role: "buyer" | "seller" | "support",
     ) => {
       const row = await db
         .insertInto("users")
@@ -131,6 +131,7 @@ const run = async (): Promise<number> => {
       await addUser("علی رضایی", "ali@demo.test", "buyer"),
       await addUser("مریم احمدی", "maryam@demo.test", "buyer"),
       await addUser("رضا کریمی", "reza@demo.test", "buyer"),
+      await addUser("پشتیبان نمونه", "support@demo.test", "support"),
     ];
 
     const categoryRows = await db
