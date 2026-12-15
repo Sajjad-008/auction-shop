@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { AppError, messages } from "../../errors.js";
 import type { PublicUser } from "../identity/service.js";
+import { noopNotifier } from "../notifications/notifier.js";
+import type { Notifier } from "../notifications/notifier.js";
+import { templates } from "../notifications/templates.js";
 import type { SimulatedGateway } from "../settlements/gateway.js";
 import type { PenaltiesRepository, PenaltyRecord } from "./repository.js";
 
 export interface PenaltiesOptions {
   gateway: SimulatedGateway;
+  notifier?: Notifier;
   now?: () => Date;
 }
 
@@ -37,6 +41,7 @@ export const createPenaltiesService = (
 ) => {
   const { gateway } = options;
   const now = options.now ?? (() => new Date());
+  const notifier = options.notifier ?? noopNotifier;
 
   return {
     async listMine(user: PublicUser) {
@@ -46,9 +51,11 @@ export const createPenaltiesService = (
     async startPayment(id: number, user: PublicUser) {
       const penalty = await repo.findById(id);
       if (!penalty || penalty.user_id !== user.id) throw notFound();
+
       if (penalty.status === "paid") {
         throw new AppError(409, "ALREADY_PAID", messages.alreadyPaid);
       }
+
       if (penalty.status === "waived") {
         throw new AppError(409, "INVALID_STATE", messages.invalidState);
       }
@@ -57,12 +64,14 @@ export const createPenaltiesService = (
         amount: penalty.amount,
         reference: randomUUID(),
       });
+
       await repo.insertPayment({
         penaltyId: penalty.id,
         gateway: gateway.name,
         gatewayReference: created.gatewayReference,
         amount: penalty.amount,
       });
+
       return {
         paymentRef: created.gatewayReference,
         paymentUrl: created.paymentUrl,
@@ -75,12 +84,24 @@ export const createPenaltiesService = (
 
     async waive(id: number, admin: PublicUser, reason: string) {
       const waived = await repo.waive(id, admin.id, reason, now());
+
       if (!waived) {
         const penalty = await repo.findById(id);
         if (!penalty) throw notFound();
+
         throw new AppError(409, "INVALID_STATE", messages.invalidState);
       }
-      return toAdminDto((await repo.findById(id))!);
+
+      const penalty = (await repo.findById(id))!;
+
+      await notifier.notify({
+        userId: penalty.user_id,
+        ...templates.penaltyWaived({
+          title: penalty.auction_title,
+        }),
+      });
+
+      return toAdminDto(penalty);
     },
 
     async listSuspended() {
@@ -89,6 +110,7 @@ export const createPenaltiesService = (
 
     async reactivate(userId: number) {
       const done = await repo.reactivate(userId);
+
       if (!done) {
         throw new AppError(
           404,

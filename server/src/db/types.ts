@@ -69,9 +69,36 @@ export interface AuctionsTable {
 }
 
 export interface AuctionImagesTable {
+  id: Generated<number>;
   auction_id: number;
+  position: number;
   content_type: string;
   data: Buffer;
+}
+
+export interface FavoritesTable {
+  user_id: number;
+  auction_id: number;
+  created_at: Generated<Date>;
+}
+
+export type NotificationType =
+  | "bid"
+  | "outbid"
+  | "ending"
+  | "won"
+  | "support"
+  | "system";
+
+export interface NotificationsTable {
+  id: Generated<number>;
+  user_id: number;
+  type: NotificationType;
+  title: string;
+  text: string;
+  link: string | null;
+  read_at: Date | null;
+  created_at: Generated<Date>;
 }
 
 export interface BidsTable {
@@ -133,6 +160,8 @@ export interface Database {
   categories: CategoriesTable;
   auctions: AuctionsTable;
   auction_images: AuctionImagesTable;
+  favorites: FavoritesTable;
+  notifications: NotificationsTable;
   bids: BidsTable;
   idempotency_keys: IdempotencyKeysTable;
   settlements: SettlementsTable;

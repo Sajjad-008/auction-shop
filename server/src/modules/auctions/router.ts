@@ -64,10 +64,29 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
     });
   });
 
-  router.get("/:id/image", auth.optionalAuth, async (req, res) => {
-    const image = await service.getImage(parseId(req.params.id), getUser(res));
+  const parsePosition = (value: string | string[]): number => {
+    if (Array.isArray(value)) {
+      throw new AppError(404, "IMAGE_NOT_FOUND", messages.imageNotFound);
+    }
+
+    const position = Number(value);
+
+    if (!Number.isInteger(position) || position < 1) {
+      throw new AppError(404, "IMAGE_NOT_FOUND", messages.imageNotFound);
+    }
+
+    return position;
+  };
+
+  router.get("/:id/images/:n", auth.optionalAuth, async (req, res) => {
+    const image = await service.getImage(
+      parseId(req.params.id),
+      parsePosition(req.params.n),
+      getUser(res),
+    );
 
     res.type(image.contentType);
+    // تصویر باید از مبدأ فرانت (پورت دیگر) هم قابل نمایش باشد
     res.set("Cross-Origin-Resource-Policy", "cross-origin");
     res.set(
       "Cache-Control",
@@ -76,8 +95,8 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
     res.send(image.data);
   });
 
-  router.put(
-    "/:id/image",
+  router.post(
+    "/:id/images",
     auth.requireRole("seller"),
     express.raw({
       type: ["image/jpeg", "image/png", "image/webp"],
@@ -90,7 +109,24 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
         throw new AppError(415, "INVALID_IMAGE", messages.invalidImage);
       }
 
-      await service.setImage(parseId(req.params.id), getUser(res)!, data);
+      res
+        .status(201)
+        .json(
+          await service.addImage(parseId(req.params.id), getUser(res)!, data),
+        );
+    },
+  );
+
+  router.delete(
+    "/:id/images/:n",
+    auth.requireRole("seller"),
+    async (req, res) => {
+      await service.removeImage(
+        parseId(req.params.id),
+        parsePosition(req.params.n),
+        getUser(res)!,
+      );
+
       res.status(204).end();
     },
   );

@@ -9,6 +9,8 @@ import * as createSettlements from "./20261215_007_create_settlements.js";
 import * as penaltiesReopenRetention from "./20261218_008_penalties_reopen_retention.js";
 import * as categoryTree from "./20261225_009_category_tree.js";
 import * as supportTickets from "./20261226_010_support_tickets.js";
+import * as multipleAuctionImages from "./20261226_011_multiple_auction_images.js";
+import * as favoritesAndNotifications from "./20261226_012_favorites_and_notifications.js";
 
 export const migrations: MigrationRecord = {
   "20261208_001_create_users": createUsers,
@@ -21,4 +23,6 @@ export const migrations: MigrationRecord = {
   "20261218_008_penalties_reopen_retention": penaltiesReopenRetention,
   "20261225_009_category_tree": categoryTree,
   "20261226_010_support_tickets": supportTickets,
+  "20261226_011_multiple_auction_images": multipleAuctionImages,
+  "20261226_012_favorites_and_notifications": favoritesAndNotifications,
 };

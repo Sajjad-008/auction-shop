@@ -31,6 +31,10 @@ import { createCategoriesRouter } from "./modules/categories/router.js";
 import type { CategoriesService } from "./modules/categories/service.js";
 import { createTicketsRouter } from "./modules/tickets/router.js";
 import type { TicketsService } from "./modules/tickets/service.js";
+import { createFavoritesRouter } from "./modules/favorites/router.js";
+import type { FavoritesService } from "./modules/favorites/service.js";
+import { createNotificationsRouter } from "./modules/notifications/router.js";
+import type { NotificationsService } from "./modules/notifications/service.js";
 
 export interface AppDeps {
   config: Config;
@@ -45,6 +49,8 @@ export interface AppDeps {
   settlements?: SettlementsService;
   penalties?: PenaltiesService;
   tickets?: TicketsService;
+  favorites?: FavoritesService;
+  notifications?: NotificationsService;
 }
 
 const DEFAULT_AUTH_LIMITS = { windowMs: 15 * 60 * 1000, limit: 20 };
@@ -63,6 +69,8 @@ export const createApp = ({
   settlements,
   penalties,
   tickets,
+  favorites,
+  notifications,
 }: AppDeps): Express => {
   const app = express();
 
@@ -127,6 +135,17 @@ export const createApp = ({
 
     if (tickets) {
       app.use("/api/v1", createTicketsRouter({ service: tickets, auth }));
+    }
+
+    if (favorites) {
+      app.use("/api/v1", createFavoritesRouter({ service: favorites, auth }));
+    }
+
+    if (notifications) {
+      app.use(
+        "/api/v1",
+        createNotificationsRouter({ service: notifications, auth }),
+      );
     }
   }
 

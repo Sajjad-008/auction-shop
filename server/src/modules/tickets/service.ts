@@ -2,6 +2,9 @@ import type { TicketStatus } from "../../db/types.js";
 import { AppError, messages } from "../../errors.js";
 import { detectImageType } from "../auctions/imageType.js";
 import type { PublicUser } from "../identity/service.js";
+import { noopNotifier } from "../notifications/notifier.js";
+import type { Notifier } from "../notifications/notifier.js";
+import { templates } from "../notifications/templates.js";
 import type { TicketRow, TicketsRepository } from "./repository.js";
 import type { CreateTicketInput } from "./schemas.js";
 
@@ -22,9 +25,10 @@ const summary = (t: TicketRow) => ({
 
 export const createTicketsService = (
   repo: TicketsRepository,
-  options: { now?: () => Date } = {},
+  options: { now?: () => Date; notifier?: Notifier } = {},
 ) => {
   const now = options.now ?? (() => new Date());
+  const notifier = options.notifier ?? noopNotifier;
 
   const mustView = async (id: number, user: PublicUser): Promise<TicketRow> => {
     const ticket = await repo.findById(id);
@@ -36,6 +40,7 @@ export const createTicketsService = (
   const detail = async (id: number) => {
     const ticket = (await repo.findById(id))!;
     const rows = await repo.listMessages(id);
+
     return {
       ...summary(ticket),
       messages: rows.map((m) => ({
@@ -61,6 +66,7 @@ export const createTicketsService = (
         body: input.message,
         now: now(),
       });
+
       return { ticket: await detail(ticketId), messageId };
     },
 
@@ -79,10 +85,13 @@ export const createTicketsService = (
 
     async reply(id: number, user: PublicUser, text: string) {
       const ticket = await mustView(id, user);
+
       if (ticket.status === "closed") {
         throw new AppError(409, "TICKET_CLOSED", messages.ticketClosed);
       }
+
       const fromSupport = user.role === "support";
+
       const messageId = await repo.addMessage({
         ticketId: id,
         authorId: user.id,
@@ -91,6 +100,17 @@ export const createTicketsService = (
         now: now(),
         status: fromSupport ? "answered" : "open",
       });
+
+      if (fromSupport) {
+        await notifier.notify({
+          userId: ticket.user_id,
+          ...templates.supportReply({
+            ticketId: id,
+            title: ticket.title,
+          }),
+        });
+      }
+
       return { ticket: await detail(id), messageId };
     },
 
@@ -100,9 +120,11 @@ export const createTicketsService = (
       status: "open" | "closed",
     ) {
       await mustView(id, user);
+
       if (user.role === "support" && status !== "closed") {
         throw new AppError(403, "FORBIDDEN", messages.forbidden);
       }
+
       await repo.setStatus(id, status, now());
       return detail(id);
     },
@@ -114,16 +136,23 @@ export const createTicketsService = (
       data: Buffer,
     ) {
       await mustView(ticketId, user);
+
       const message = await repo.findMessage(ticketId, messageId);
+
       if (!message || message.author_id !== user.id) {
         throw new AppError(404, "MESSAGE_NOT_FOUND", messages.messageNotFound);
       }
+
       if (message.image_count >= MAX_IMAGES) {
         throw new AppError(409, "TOO_MANY_IMAGES", messages.tooManyImages);
       }
+
       const type = detectImageType(data);
-      if (!type)
+
+      if (!type) {
         throw new AppError(415, "INVALID_IMAGE", messages.invalidImage);
+      }
+
       await repo.saveImage(messageId, message.image_count + 1, type, data);
     },
 
@@ -140,8 +169,10 @@ export const createTicketsService = (
       }
 
       const image = await repo.findImage(messageId, position);
-      if (!image)
+
+      if (!image) {
         throw new AppError(404, "MESSAGE_NOT_FOUND", messages.messageNotFound);
+      }
 
       return image;
     },

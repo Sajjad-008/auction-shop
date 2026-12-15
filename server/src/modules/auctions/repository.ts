@@ -81,21 +81,24 @@ export interface AuctionsRepository {
   ): Promise<{ rows: AuctionWithCategory[]; total: number }>;
 
   listBySeller(sellerId: number): Promise<AuctionWithCategory[]>;
-
   listWithMyBids(userId: number): Promise<MyBidRow[]>;
-
   listPending(): Promise<PendingRecord[]>;
   listBids(auctionId: number): Promise<BidRecord[]>;
   deleteAuction(id: number): Promise<void>;
 
-  saveImage(
+  addImage(
     auctionId: number,
     contentType: string,
     data: Buffer,
-  ): Promise<void>;
+    max: number,
+  ): Promise<number | undefined>;
+
+  removeImage(auctionId: number, position: number): Promise<boolean>;
+  countImages(auctionId: number): Promise<number>;
 
   findImage(
     auctionId: number,
+    position: number,
   ): Promise<{ contentType: string; data: Buffer } | undefined>;
 
   applyReview(id: number, patch: ReviewPatch): Promise<void>;
@@ -182,11 +185,13 @@ export const createAuctionsRepository = (
         query = query.where("a.search_text", "like", `%${escapeLike(word)}%`);
       }
 
-      if (filters.status === "running")
+      if (filters.status === "running") {
         query = query.where("a.end_at", ">", filters.now);
+      }
 
-      if (filters.status === "ended")
+      if (filters.status === "ended") {
         query = query.where("a.end_at", "<=", filters.now);
+      }
 
       const rows = await query
         .selectAll("a")
@@ -279,16 +284,32 @@ export const createAuctionsRepository = (
       await db.deleteFrom("auctions").where("id", "=", id).execute();
     },
 
-    saveImage: async (auctionId, contentType, data) => {
-      await db.transaction().execute(async (trx) => {
+    addImage: (auctionId, contentType, data, max) =>
+      db.transaction().execute(async (trx): Promise<number | undefined> => {
+        await trx
+          .selectFrom("auctions")
+          .select("id")
+          .where("id", "=", auctionId)
+          .forUpdate()
+          .executeTakeFirstOrThrow();
+
+        const { n } = await trx
+          .selectFrom("auction_images")
+          .select(sql<number>`count(*)`.as("n"))
+          .where("auction_id", "=", auctionId)
+          .executeTakeFirstOrThrow();
+
+        const count = Number(n);
+        if (count >= max) return undefined;
+
         await trx
           .insertInto("auction_images")
-          .values({ auction_id: auctionId, content_type: contentType, data })
-          .onConflict((conflict) =>
-            conflict
-              .column("auction_id")
-              .doUpdateSet({ content_type: contentType, data }),
-          )
+          .values({
+            auction_id: auctionId,
+            position: count + 1,
+            content_type: contentType,
+            data,
+          })
           .execute();
 
         await trx
@@ -296,14 +317,67 @@ export const createAuctionsRepository = (
           .set({ has_image: true })
           .where("id", "=", auctionId)
           .execute();
-      });
+
+        return count + 1;
+      }),
+
+    removeImage: (auctionId, position) =>
+      db.transaction().execute(async (trx): Promise<boolean> => {
+        await trx
+          .selectFrom("auctions")
+          .select("id")
+          .where("id", "=", auctionId)
+          .forUpdate()
+          .executeTakeFirstOrThrow();
+
+        const removed = await trx
+          .deleteFrom("auction_images")
+          .where("auction_id", "=", auctionId)
+          .where("position", "=", position)
+          .executeTakeFirst();
+
+        if (Number(removed.numDeletedRows) === 0) return false;
+
+        await trx
+          .updateTable("auction_images")
+          .set({ position: sql<number>`position - 1` })
+          .where("auction_id", "=", auctionId)
+          .where("position", ">", position)
+          .execute();
+
+        const { n } = await trx
+          .selectFrom("auction_images")
+          .select(sql<number>`count(*)`.as("n"))
+          .where("auction_id", "=", auctionId)
+          .executeTakeFirstOrThrow();
+
+        if (Number(n) === 0) {
+          await trx
+            .updateTable("auctions")
+            .set({ has_image: false })
+            .where("id", "=", auctionId)
+            .execute();
+        }
+
+        return true;
+      }),
+
+    async countImages(auctionId) {
+      const { n } = await db
+        .selectFrom("auction_images")
+        .select(sql<number>`count(*)`.as("n"))
+        .where("auction_id", "=", auctionId)
+        .executeTakeFirstOrThrow();
+
+      return Number(n);
     },
 
-    findImage: async (auctionId) => {
+    async findImage(auctionId, position) {
       const row = await db
         .selectFrom("auction_images")
         .select(["content_type", "data"])
         .where("auction_id", "=", auctionId)
+        .where("position", "=", position)
         .executeTakeFirst();
 
       return row

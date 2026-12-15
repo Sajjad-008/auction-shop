@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import type { SettlementStatus } from "../../db/types.js";
 import { AppError, messages } from "../../errors.js";
 import type { PublicUser } from "../identity/service.js";
+import { noopNotifier } from "../notifications/notifier.js";
+import type { Notifier } from "../notifications/notifier.js";
+import { templates } from "../notifications/templates.js";
 import type { SimulatedGateway } from "./gateway.js";
 import type {
   OverduePolicy,
@@ -16,6 +19,7 @@ export interface SettlementPolicy extends OverduePolicy {
 
 export interface SettlementsOptions {
   gateway: SimulatedGateway;
+  notifier?: Notifier;
   now?: () => Date;
   deadlineHours?: number;
   policy?: Partial<SettlementPolicy>;
@@ -51,10 +55,35 @@ export const createSettlementsService = (
 ) => {
   const { gateway } = options;
   const now = options.now ?? (() => new Date());
+  const notifier = options.notifier ?? noopNotifier;
   const deadlineHours = options.deadlineHours ?? 48;
   const policy: SettlementPolicy = { ...DEFAULT_POLICY, ...options.policy };
 
-  const ensure = () => repo.ensureSettlements(now(), deadlineHours);
+  // ساخت سفارش برای مزایده‌های تمام‌شده؛ برنده و فروشنده فقط یک‌بار خبردار می‌شوند
+  const ensure = async (): Promise<number> => {
+    const created = await repo.ensureSettlements(now(), deadlineHours);
+
+    for (const s of created) {
+      await notifier.notify({
+        userId: s.winner_id,
+        ...templates.won({
+          settlementId: s.id,
+          title: s.title,
+          amount: s.amount,
+        }),
+      });
+
+      await notifier.notify({
+        userId: s.seller_id,
+        ...templates.soldToWinner({
+          title: s.title,
+          amount: s.amount,
+        }),
+      });
+    }
+
+    return created.length;
+  };
 
   const canSeeAddress = (s: SettlementRecord, viewer: PublicUser): boolean =>
     viewer.role === "admin" ||
@@ -118,6 +147,7 @@ export const createSettlementsService = (
         (viewer.role === "admin" ||
           viewer.id === s.winner_id ||
           viewer.id === s.seller_id);
+
       if (!s || !allowed) throw settlementNotFound();
       return toDto(s, viewer);
     },
@@ -129,6 +159,7 @@ export const createSettlementsService = (
 
       const saved = await repo.saveAddress(id, input);
       if (!saved) throw invalidState();
+
       return toDto((await repo.findById(id))!, user);
     },
 
@@ -136,6 +167,7 @@ export const createSettlementsService = (
       const s = await mustBeWinner(id, user);
       if (PAID_STATES.includes(s.status)) throw alreadyPaid();
       if (overdue(s)) throw deadlinePassed();
+
       if (s.recipient_name === null) {
         throw new AppError(409, "ADDRESS_REQUIRED", messages.addressRequired);
       }
@@ -145,12 +177,14 @@ export const createSettlementsService = (
         amount: s.amount,
         reference,
       });
+
       await repo.insertPayment({
         settlementId: s.id,
         gateway: gateway.name,
         gatewayReference: created.gatewayReference,
         amount: s.amount,
       });
+
       return {
         paymentRef: created.gatewayReference,
         paymentUrl: created.paymentUrl,
@@ -160,6 +194,7 @@ export const createSettlementsService = (
     async getPayment(reference: string, user: PublicUser) {
       const payment = await repo.findPayment(reference);
       if (!payment || payment.payer_id !== user.id) throw paymentNotFound();
+
       return {
         reference: payment.gateway_reference,
         amount: payment.amount,
@@ -178,6 +213,7 @@ export const createSettlementsService = (
     ) {
       const payment = await repo.findPayment(reference);
       if (!payment || payment.payer_id !== user.id) throw paymentNotFound();
+
       const target = {
         settlementId: payment.settlement_id,
         penaltyId: payment.penalty_id,
@@ -186,16 +222,20 @@ export const createSettlementsService = (
       if (payment.status === "succeeded") {
         if (outcome === "success")
           return { status: "succeeded" as const, ...target };
+
         throw new AppError(409, "PAYMENT_CLOSED", messages.paymentClosed);
       }
+
       if (payment.status === "failed") {
         if (outcome === "failure")
           return { status: "failed" as const, ...target };
+
         throw new AppError(409, "PAYMENT_CLOSED", messages.paymentClosed);
       }
 
       await gateway.record(reference, outcome);
       const verified = await gateway.verify(reference);
+
       if (!verified || verified.status === "pending") {
         throw new AppError(409, "PAYMENT_PENDING", messages.paymentPending);
       }
@@ -204,21 +244,38 @@ export const createSettlementsService = (
         verified.status === "succeeded" && verified.amount === payment.amount
           ? "succeeded"
           : "failed";
+
       const result = await repo.completePayment(reference, status, now());
+
+      if (result === "paid" && payment.settlement_id !== null) {
+        const settlement = await repo.findById(payment.settlement_id);
+
+        if (settlement) {
+          await notifier.notify({
+            userId: settlement.seller_id,
+            ...templates.paid({ title: settlement.auction_title }),
+          });
+        }
+      }
 
       switch (result) {
         case "paid":
         case "already_succeeded":
           return { status: "succeeded" as const, ...target };
+
         case "failed":
         case "already_failed":
           return { status: "failed" as const, ...target };
+
         case "late":
           throw deadlinePassed();
+
         case "duplicate":
           throw alreadyPaid();
+
         case "penalty_closed":
           throw invalidState();
+
         default:
           throw paymentNotFound();
       }
@@ -226,31 +283,68 @@ export const createSettlementsService = (
 
     async ship(id: number, user: PublicUser) {
       const shipped = await repo.markShipped(id, user.id, now());
+
       if (!shipped) {
         const s = await repo.findById(id);
         if (!s || s.seller_id !== user.id) throw settlementNotFound();
         throw invalidState();
       }
-      return toDto((await repo.findById(id))!, user);
+
+      const settlement = (await repo.findById(id))!;
+
+      await notifier.notify({
+        userId: settlement.winner_id,
+        ...templates.shipped({
+          settlementId: id,
+          title: settlement.auction_title,
+        }),
+      });
+
+      return toDto(settlement, user);
     },
 
     async confirm(id: number, user: PublicUser) {
       const done = await repo.markCompleted(id, user.id, now());
+
       if (!done) {
         const s = await repo.findById(id);
         if (!s || s.winner_id !== user.id) throw settlementNotFound();
         throw invalidState();
       }
+
       return toDto((await repo.findById(id))!, user);
     },
 
     async sweep() {
       const created = await ensure();
-      const { defaulted, reopened } = await repo.processOverdue(now(), policy);
+      const { defaulted, reopened, events } = await repo.processOverdue(
+        now(),
+        policy,
+      );
+
+      for (const e of events) {
+        await notifier.notify({
+          userId: e.winnerId,
+          ...templates.defaultedWinner({
+            title: e.title,
+            fine: e.fineAmount,
+          }),
+        });
+
+        await notifier.notify({
+          userId: e.sellerId,
+          ...templates.defaultedSeller({
+            title: e.title,
+            reopened: e.reopened,
+          }),
+        });
+      }
+
       const { hidden, purged } = await repo.applyRetention(
         now(),
         policy.retentionHours,
       );
+
       return { created, defaulted, reopened, hidden, purged };
     },
   };

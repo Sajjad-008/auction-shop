@@ -1,5 +1,8 @@
 import { AppError, messages } from "../../errors.js";
 import type { PublicUser } from "../identity/service.js";
+import { noopNotifier } from "../notifications/notifier.js";
+import type { Notifier } from "../notifications/notifier.js";
+import { templates } from "../notifications/templates.js";
 import type {
   ContentModerator,
   ModerationDecision,
@@ -16,8 +19,11 @@ import type {
   ListQuery,
 } from "./schemas.js";
 
+const MAX_IMAGES = 6;
+
 export interface AuctionsOptions {
   moderator: ContentModerator;
+  notifier?: Notifier;
   now?: () => Date;
 }
 
@@ -38,9 +44,13 @@ export interface AuctionSummary {
   archived: boolean;
 }
 
-const imageUrl = (id: number): string => `/api/v1/auctions/${id}/image`;
+const imageUrl = (id: number, position = 1): string =>
+  `/api/v1/auctions/${id}/images/${position}`;
 
-const toSummary = (a: AuctionWithCategory): AuctionSummary => ({
+const imageNotFound = (): AppError =>
+  new AppError(404, "IMAGE_NOT_FOUND", messages.imageNotFound);
+
+export const toSummary = (a: AuctionWithCategory): AuctionSummary => ({
   id: a.id,
   title: a.title,
   category: a.category_slug,
@@ -65,6 +75,7 @@ export const createAuctionsService = (
   options: AuctionsOptions,
 ) => {
   const { moderator } = options;
+  const notifier = options.notifier ?? noopNotifier;
   const now = options.now ?? (() => new Date());
 
   const canView = (a: AuctionWithCategory, viewer?: PublicUser): boolean => {
@@ -107,6 +118,22 @@ export const createAuctionsService = (
       };
     }
   };
+
+  const tellSeller = (
+    sellerId: number,
+    auctionId: number,
+    title: string,
+    outcome: "approved" | "pending" | "rejected",
+    reason: string | null,
+  ) =>
+    notifier.notify({
+      userId: sellerId,
+      ...(outcome === "approved"
+        ? templates.reviewApproved({ auctionId, title })
+        : outcome === "pending"
+          ? templates.reviewPending({ title })
+          : templates.reviewRejected({ title, reason })),
+    });
 
   return {
     async create(
@@ -153,6 +180,18 @@ export const createAuctionsService = (
           : null,
       });
 
+      await tellSeller(
+        seller.id,
+        id,
+        input.title,
+        decision.outcome === "approved"
+          ? "approved"
+          : decision.outcome === "rejected"
+            ? "rejected"
+            : "pending",
+        decision.reason,
+      );
+
       return toSummary(await mustFind(id));
     },
 
@@ -185,6 +224,7 @@ export const createAuctionsService = (
       if (!a || !canView(a, viewer)) throw notFound();
 
       const bids = await repo.listBids(id);
+      const imageCount = await repo.countImages(id);
       const isOwner = viewer?.id === a.seller_id;
       const seesReason = isOwner || viewer?.role === "admin";
       const ended = a.end_at !== null && a.end_at.getTime() <= now().getTime();
@@ -194,6 +234,9 @@ export const createAuctionsService = (
       return {
         ...toSummary(a),
         description: a.description,
+        images: Array.from({ length: imageCount }, (_, i) =>
+          imageUrl(a.id, i + 1),
+        ),
         minNextBid:
           a.highest_bid === null ? a.start_price : a.highest_bid + a.bid_step,
         isOwner,
@@ -213,28 +256,46 @@ export const createAuctionsService = (
       };
     },
 
-    async getImage(id: number, viewer?: PublicUser) {
+    async getImage(id: number, position: number, viewer?: PublicUser) {
       const a = await repo.findAuction(id);
-      if (!a || !a.has_image || !canView(a, viewer)) throw notFound();
+      if (!a || !canView(a, viewer)) throw notFound();
 
-      const image = await repo.findImage(id);
-      if (!image) throw notFound();
+      const image = await repo.findImage(id, position);
+      if (!image) throw imageNotFound();
 
-      return { ...image, isPublic: a.status === "running" };
+      return {
+        ...image,
+        isPublic: a.status === "running" && a.hidden_at === null,
+      };
     },
 
-    async setImage(
-      id: number,
-      seller: PublicUser,
-      data: Buffer,
-    ): Promise<void> {
+    async addImage(id: number, seller: PublicUser, data: Buffer) {
       await mustOwn(id, seller);
 
       const type = detectImageType(data);
-      if (!type)
+      if (!type) {
         throw new AppError(415, "INVALID_IMAGE", messages.invalidImage);
+      }
 
-      await repo.saveImage(id, type, data);
+      const position = await repo.addImage(id, type, data, MAX_IMAGES);
+      if (position === undefined) {
+        throw new AppError(
+          409,
+          "TOO_MANY_IMAGES",
+          messages.tooManyAuctionImages,
+        );
+      }
+
+      return { position };
+    },
+
+    async removeImage(
+      id: number,
+      position: number,
+      seller: PublicUser,
+    ): Promise<void> {
+      await mustOwn(id, seller);
+      if (!(await repo.removeImage(id, position))) throw imageNotFound();
     },
 
     async listMine(seller: PublicUser) {
@@ -263,8 +324,9 @@ export const createAuctionsService = (
     async remove(id: number, seller: PublicUser): Promise<void> {
       const a = await mustOwn(id, seller);
 
-      if (a.bid_count > 0)
+      if (a.bid_count > 0) {
         throw new AppError(409, "AUCTION_HAS_BIDS", messages.auctionHasBids);
+      }
 
       await repo.deleteAuction(id);
     },
@@ -315,6 +377,14 @@ export const createAuctionsService = (
           endAt: null,
         });
       }
+
+      await tellSeller(
+        a.seller_id,
+        id,
+        a.title,
+        input.decision === "approve" ? "approved" : "rejected",
+        input.reason ?? null,
+      );
 
       return toSummary(await mustFind(id));
     },
