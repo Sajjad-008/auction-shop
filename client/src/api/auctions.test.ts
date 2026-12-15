@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch } from "./client";
 import {
+  addAuctionImage,
   createAuction,
   decide,
   deleteAuction,
+  deleteAuctionImage,
   getAuction,
   listAuctions,
   listMyAuctions,
   listMyBids,
   listPending,
   placeBid,
-  uploadAuctionImage,
 } from "./auctions";
 
 vi.mock("./client", () => ({ apiFetch: vi.fn() }));
@@ -97,12 +98,20 @@ describe("seller and administrator requests", () => {
     expect(lastOptions()).toMatchObject({ method: "DELETE" });
   });
 
-  it("uploads an image as a raw body", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(undefined);
+  it("adds an image as a raw body and deletes one by its position", async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ position: 2 });
     const blob = new Blob(["x"], { type: "image/jpeg" });
-    await uploadAuctionImage(3, blob);
-    expect(lastPath()).toBe("/auctions/3/image");
-    expect(lastOptions()).toMatchObject({ method: "PUT", rawBody: blob });
+
+    await expect(addAuctionImage(3, blob)).resolves.toEqual({ position: 2 });
+    expect(lastPath()).toBe("/auctions/3/images");
+    expect(lastOptions()).toMatchObject({ method: "POST", rawBody: blob });
+
+    vi.mocked(apiFetch).mockReset();
+    vi.mocked(apiFetch).mockResolvedValue(undefined);
+
+    await deleteAuctionImage(3, 2);
+    expect(lastPath()).toBe("/auctions/3/images/2");
+    expect(lastOptions()).toMatchObject({ method: "DELETE" });
   });
 
   it("returns the items of the list endpoints", async () => {
