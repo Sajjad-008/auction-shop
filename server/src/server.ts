@@ -20,6 +20,8 @@ import { createPenaltiesRepository } from "./modules/penalties/repository.js";
 import { createPenaltiesService } from "./modules/penalties/service.js";
 import { createHttpAiModerator } from "./modules/moderation/aiModerator.js";
 import { createLayeredModerator } from "./modules/moderation/layered.js";
+import { createTicketsRepository } from "./modules/tickets/repository.js";
+import { createTicketsService } from "./modules/tickets/service.js";
 
 dotenv.config({ quiet: true });
 
@@ -61,6 +63,8 @@ const start = (): void => {
         })
       : undefined;
 
+  const tickets = createTicketsService(createTicketsRepository(db));
+
   logger.info("moderation_configured", { ai: ai !== undefined });
 
   const auctions = createAuctionsService(createAuctionsRepository(db), {
@@ -100,6 +104,7 @@ const start = (): void => {
     settlements,
     penalties,
     categories,
+    tickets,
   });
 
   const server = app.listen(config.PORT, () => {

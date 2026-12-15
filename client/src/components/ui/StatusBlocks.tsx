@@ -1,7 +1,13 @@
-export function Loading() {
+import Spinner from "./Spinner";
+
+export function Loading({ label = "در حال بارگذاری..." }: { label?: string }) {
   return (
-    <div role="status" className="py-16 text-center text-muted">
-      در حال بارگذاری...
+    <div
+      role="status"
+      className="flex flex-col items-center justify-center gap-3 py-16 text-muted"
+    >
+      <Spinner size={28} className="text-primary" />
+      <span>{label}</span>
     </div>
   );
 }

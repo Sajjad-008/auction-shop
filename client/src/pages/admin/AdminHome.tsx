@@ -13,12 +13,14 @@ export default function AdminHome() {
     (signal) => listPending(signal),
     [],
   );
+
   const [busy, setBusy] = useState<number | null>(null);
   const [rejecting, setRejecting] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
 
   if (loading && !data) return <Loading />;
+
   if (error && !data) return <ErrorBlock error={error} onRetry={reload} />;
 
   const items = data ?? [];
@@ -29,6 +31,7 @@ export default function AdminHome() {
   ) => {
     setBusy(id);
     setMessage("");
+
     try {
       await decide(id, payload);
       setRejecting(null);
@@ -46,6 +49,7 @@ export default function AdminHome() {
       setMessage("برای رد کردن، دلیل را بنویسید.");
       return;
     }
+
     void act(id, { decision: "reject", reason: reason.trim() });
   };
 
@@ -79,11 +83,13 @@ export default function AdminHome() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="font-bold">{item.title}</h2>
+
                   <p className="text-sm text-muted">
                     فروشنده: {item.sellerName} • {item.categoryName} •{" "}
                     {timeAgo(item.createdAt)}
                   </p>
                 </div>
+
                 <Link
                   to={`/auction/${item.id}`}
                   className="text-sm font-bold text-primary hover:underline"
@@ -104,6 +110,7 @@ export default function AdminHome() {
                   >
                     دلیل رد
                   </label>
+
                   <textarea
                     id={`reason-${item.id}`}
                     rows={2}
@@ -111,14 +118,17 @@ export default function AdminHome() {
                     onChange={(e) => setReason(e.target.value)}
                     className="w-full rounded-xl border border-line bg-bg px-4 py-3 outline-none focus:border-primary"
                   />
+
                   <div className="flex gap-2">
                     <button
                       onClick={() => reject(item.id)}
                       disabled={busy === item.id}
+                      aria-busy={busy === item.id}
                       className="rounded-xl bg-danger-soft px-4 py-2 font-bold text-danger transition-colors enabled:hover:bg-hover disabled:opacity-60"
                     >
                       ثبت رد
                     </button>
+
                     <button
                       onClick={() => {
                         setRejecting(null);
@@ -136,10 +146,12 @@ export default function AdminHome() {
                   <button
                     onClick={() => void act(item.id, { decision: "approve" })}
                     disabled={busy === item.id}
+                    aria-busy={busy === item.id}
                     className="rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:opacity-60"
                   >
                     {busy === item.id ? "در حال ثبت..." : "تأیید و انتشار"}
                   </button>
+
                   <button
                     onClick={() => {
                       setRejecting(item.id);

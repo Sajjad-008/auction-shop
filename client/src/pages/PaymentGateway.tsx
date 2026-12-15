@@ -11,14 +11,17 @@ const GENERIC_ERROR = "خطایی رخ داد. لطفاً دوباره تلاش 
 export default function PaymentGateway() {
   const { ref } = useParams<{ ref: string }>();
   const navigate = useNavigate();
+
   const { data, error, loading, reload } = useApi(
     (signal) => getPayment(ref ?? "", signal),
     [ref],
   );
+
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   if (loading && !data) return <Loading />;
+
   if (!data)
     return (
       <ErrorBlock error={error ?? new Error(GENERIC_ERROR)} onRetry={reload} />
@@ -27,8 +30,10 @@ export default function PaymentGateway() {
   const finish = async (outcome: "success" | "failure") => {
     setBusy(true);
     setMessage("");
+
     try {
       const result = await submitPaymentResult(data.reference, outcome);
+
       navigate(
         result.penaltyId !== null
           ? "/penalties"
@@ -71,13 +76,16 @@ export default function PaymentGateway() {
           <button
             onClick={() => void finish("success")}
             disabled={busy}
+            aria-busy={busy}
             className="rounded-xl bg-btn py-3 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:opacity-60"
           >
             پرداخت موفق
           </button>
+
           <button
             onClick={() => void finish("failure")}
             disabled={busy}
+            aria-busy={busy}
             className="rounded-xl border border-line py-3 font-medium transition-colors enabled:hover:bg-hover enabled:active:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-60"
           >
             پرداخت ناموفق

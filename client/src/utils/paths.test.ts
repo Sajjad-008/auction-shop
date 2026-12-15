@@ -14,11 +14,15 @@ describe("panelPath", () => {
   it("sends an administrator to the admin panel", () => {
     expect(panelPath("admin")).toBe("/admin");
   });
+
+  it("sends a support agent to the support desk", () => {
+    expect(panelPath("support")).toBe("/desk");
+  });
 });
 
 describe("roleLabels", () => {
   it("has a non-empty label for every role", () => {
-    const roles: Role[] = ["buyer", "seller", "admin"];
+    const roles: Role[] = ["buyer", "seller", "admin", "support"];
     for (const role of roles) expect(roleLabels[role]).toBeTruthy();
   });
 });

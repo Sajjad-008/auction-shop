@@ -71,3 +71,31 @@ export const leafOptions = (
         .map((step) => step.name)
         .join(" › "),
     }));
+
+export interface PositionChange {
+  slug: string;
+  position: number;
+}
+
+export const reorderSiblings = (
+  list: { slug: string; parentSlug: string | null; position: number }[],
+  slug: string,
+  direction: "up" | "down",
+): PositionChange[] => {
+  const node = list.find((item) => item.slug === slug);
+  if (!node) return [];
+
+  const siblings = list
+    .filter((item) => item.parentSlug === node.parentSlug)
+    .sort((a, b) => a.position - b.position || a.slug.localeCompare(b.slug));
+  const index = siblings.findIndex((item) => item.slug === slug);
+  const target = direction === "up" ? index - 1 : index + 1;
+  if (target < 0 || target >= siblings.length) return [];
+
+  const ordered = [...siblings];
+  [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+
+  return ordered.flatMap((item, i) =>
+    item.position === i + 1 ? [] : [{ slug: item.slug, position: i + 1 }],
+  );
+};

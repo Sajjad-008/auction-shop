@@ -1,186 +1,271 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, LifeBuoy, Lock, RotateCcw, Send } from "lucide-react";
-import ImagePicker from "../components/ui/ImagePicker";
-import TicketStatusBadge from "../components/support/TicketStatusBadge";
+import {
+  addTicketMessage,
+  getTicket,
+  setTicketStatus,
+  uploadTicketImage,
+} from "../api/tickets";
+import { ApiError } from "../api/client";
+import { ticketStatusMeta } from "../components/support/statusMeta";
+import AttachmentPicker from "../components/ui/AttachmentPicker";
+import { ErrorBlock, Loading } from "../components/ui/StatusBlocks";
+import { ticketCategoryLabel } from "../data/ticketCategories";
+import useApi from "../hooks/useApi";
 import useAppContext from "../hooks/useAppContext";
-import { ticketCategories } from "../data/ticketCategories";
 import { timeAgo } from "../utils/auction";
-import { faNum } from "../utils/ticket";
+import { dataUrlToBlob } from "../utils/image";
+
+const POLL_MS = 20_000;
+const GENERIC_ERROR = "خطایی رخ داد. لطفاً دوباره تلاش کنید.";
 
 export default function TicketChat() {
-  const { number } = useParams<{ number: string }>();
-  const { user, tickets } = useAppContext();
+  const { id } = useParams<{ id: string }>();
+  const { user } = useAppContext();
+
+  const { data, error, loading, reload } = useApi(
+    (signal) => getTicket(id ?? "", signal),
+    [id],
+  );
+
   const [text, setText] = useState("");
   const [images, setImages] = useState<string[]>([]);
-  const listRef = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
 
-  const ticket = tickets.items.find(
-    (t) => t.number === Number(number) && t.userEmail === user?.email,
-  );
-  const count = ticket?.messages.length ?? 0;
+  const closedNow = data?.status === "closed";
 
   useEffect(() => {
-    if (listRef.current)
-      listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [count]);
+    if (!data || closedNow) return;
 
-  if (!user)
+    const timer = setInterval(reload, POLL_MS);
+
+    return () => clearInterval(timer);
+  }, [data, closedNow, reload]);
+
+  if (loading && !data) {
+    return <Loading label="در حال دریافت گفتگو..." />;
+  }
+
+  if (!data) {
+    if (error instanceof ApiError && error.status === 404) {
+      return (
+        <div className="space-y-3 rounded-2xl border border-line bg-surface py-16 text-center">
+          <p className="text-muted">این تیکت یافت نشد.</p>
+
+          <Link
+            to={user?.role === "support" ? "/desk" : "/support"}
+            className="font-bold text-primary hover:underline"
+          >
+            بازگشت
+          </Link>
+        </div>
+      );
+    }
+
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface py-16 text-center">
-        <LifeBuoy size={40} className="text-muted" />
-        <p className="text-muted">برای مشاهده‌ی تیکت، ابتدا وارد حساب کاربری شوید.</p>
-        <Link
-          to="/login"
-          state={{ from: `/support/${number}` }}
-          className="rounded-xl bg-btn px-6 py-2.5 font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
-        >
-          ورود
-        </Link>
-      </div>
+      <ErrorBlock error={error ?? new Error(GENERIC_ERROR)} onRetry={reload} />
     );
+  }
 
-  if (!ticket)
-    return (
-      <div className="space-y-3">
-        <p>این تیکت یافت نشد.</p>
-        <Link to="/support" className="text-primary hover:underline">
-          بازگشت به تیکت‌ها
-        </Link>
-      </div>
-    );
+  const isSupport = user?.role === "support";
+  const closed = data.status === "closed";
+  const meta = ticketStatusMeta[data.status];
 
-  const cat = ticketCategories.find((c) => c.key === ticket.category);
-  const closed = ticket.status === "closed";
-  const canSend = text.trim().length > 0 || images.length > 0;
+  const fail = (e: unknown) =>
+    setMessage(e instanceof ApiError ? e.message : GENERIC_ERROR);
 
-  const send = (e: FormEvent<HTMLFormElement>) => {
+  const send = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canSend) return;
-    tickets.addMessage(ticket.number, { text: text.trim(), images });
-    setText("");
-    setImages([]);
+    setMessage("");
+
+    const trimmed = text.trim();
+
+    if (trimmed.length < 2) {
+      setMessage("متن پیام را وارد کنید.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const sent = await addTicketMessage(data.id, trimmed);
+
+      for (const image of images) {
+        await uploadTicketImage(data.id, sent.messageId, dataUrlToBlob(image));
+      }
+
+      setText("");
+      setImages([]);
+      reload();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeStatus = async (status: "open" | "closed") => {
+    setBusy(true);
+    setMessage("");
+
+    try {
+      await setTicketStatus(data.id, status);
+      reload();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="space-y-4">
-      <Link
-        to="/support"
-        className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"
-      >
-        <ArrowRight size={16} /> بازگشت به تیکت‌ها
-      </Link>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="space-y-2 rounded-2xl border border-line bg-surface p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="text-lg font-bold">{data.title}</h2>
 
-      <div className="rounded-2xl border border-line bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
-          <div className="min-w-0 space-y-1">
-            <h2 className="truncate font-bold">{ticket.title}</h2>
-            <p className="text-sm text-muted">
-              #{faNum(ticket.number)} • {cat?.label}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <TicketStatusBadge status={ticket.status} />
-            {closed ? (
-              <button
-                onClick={() => tickets.setStatus(ticket.number, "open")}
-                className="flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-sm transition-colors hover:bg-hover active:bg-primary-soft"
-              >
-                <RotateCcw size={16} />
-                بازگشایی
-              </button>
-            ) : (
-              <button
-                onClick={() => tickets.setStatus(ticket.number, "closed")}
-                className="flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-sm transition-colors hover:bg-hover active:bg-primary-soft"
-              >
-                <Lock size={16} />
-                بستن تیکت
-              </button>
-            )}
-          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-bold ${meta.cls}`}
+          >
+            {meta.label}
+          </span>
         </div>
 
-        <div
-          ref={listRef}
-          className="max-h-[55vh] space-y-4 overflow-y-auto p-4"
-        >
-          {ticket.messages.map((m) => {
-            const mine = m.from === "user";
-            return (
-              <div
-                key={m.id}
-                className={`flex ${mine ? "justify-start" : "justify-end"}`}
-              >
-                <div
-                  className={`max-w-[85%] space-y-1 sm:max-w-[70%] ${mine ? "" : "text-left"}`}
-                >
-                  <div
-                    className={`space-y-2 rounded-2xl px-4 py-3 text-right text-sm leading-7 ${
-                      mine ? "bg-btn text-white" : "border border-line bg-bg"
-                    }`}
-                  >
-                    {m.text && (
-                      <p className="whitespace-pre-wrap break-words">
-                        {m.text}
-                      </p>
-                    )}
-                    {m.images.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {m.images.map((src, i) => (
-                          <img
-                            key={i}
-                            src={src}
-                            alt={`پیوست ${i + 1}`}
-                            className="h-28 w-28 rounded-lg object-cover"
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <p className="px-1 text-xs text-muted">
-                    {mine
-                      ? "تو"
-                      : m.auto
-                        ? "پشتیبانی • پاسخ خودکار (نمونه)"
-                        : "پشتیبانی"}{" "}
-                    • {timeAgo(m.at)}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {closed ? (
-          <p className="border-t border-line p-4 text-center text-sm text-muted">
-            این تیکت بسته شده است. برای ادامه‌ی گفتگو، آن را بازگشایی کنید.
-          </p>
-        ) : (
-          <form onSubmit={send} className="space-y-3 border-t border-line p-4">
-            <textarea
-              rows={2}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="پیام خود را بنویسید..."
-              aria-label="متن پیام"
-              className="w-full resize-none rounded-xl border border-line bg-bg px-4 py-3 outline-none transition-colors focus:border-primary"
-            />
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <ImagePicker images={images} onChange={setImages} />
-              <button
-                type="submit"
-                disabled={!canSend}
-                className="flex items-center gap-2 rounded-xl bg-btn px-5 py-2.5 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
-              >
-                <Send size={18} className="-scale-x-100" />
-                ارسال
-              </button>
-            </div>
-          </form>
-        )}
+        <p className="text-sm text-muted">
+          {ticketCategoryLabel(data.category)}
+          {isSupport && data.userName && (
+            <>
+              {" • "}
+              <span>{data.userName}</span>
+            </>
+          )}
+          {" • "}
+          {timeAgo(data.createdAt)}
+        </p>
       </div>
+
+      <div className="space-y-3">
+        {data.messages.map((m) => {
+          const mine = isSupport ? m.fromSupport : !m.fromSupport;
+
+          const author = mine
+            ? "شما"
+            : m.fromSupport
+              ? "پشتیبان"
+              : m.authorName;
+
+          return (
+            <div
+              key={m.id}
+              className={`flex ${mine ? "justify-start" : "justify-end"}`}
+            >
+              <div
+                className={`max-w-[85%] space-y-2 rounded-2xl p-4 ${
+                  mine ? "bg-primary-soft" : "border border-line bg-surface"
+                }`}
+              >
+                <p className="text-xs font-bold text-muted">
+                  <span>{author}</span>
+                  {" • "}
+                  {timeAgo(m.at)}
+                </p>
+
+                <p className="whitespace-pre-line leading-7">{m.text}</p>
+
+                {m.images.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {m.images.map((src, index) => (
+                      <a key={src} href={src} target="_blank" rel="noreferrer">
+                        <img
+                          src={src}
+                          alt={`پیوست ${(index + 1).toLocaleString("fa-IR")}`}
+                          className="h-24 rounded-lg object-cover"
+                        />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {message && (
+        <p
+          role="alert"
+          className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+        >
+          {message}
+        </p>
+      )}
+
+      {closed ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4">
+          <p className="text-sm text-muted">این تیکت بسته شده است.</p>
+
+          {!isSupport && (
+            <button
+              type="button"
+              onClick={() => void changeStatus("open")}
+              disabled={busy}
+              aria-busy={busy}
+              className="rounded-xl border border-line px-4 py-2 font-medium transition-colors enabled:hover:bg-hover enabled:active:bg-primary-soft disabled:opacity-60"
+            >
+              باز کردن دوباره
+            </button>
+          )}
+        </div>
+      ) : (
+        <form
+          onSubmit={send}
+          noValidate
+          className="space-y-3 rounded-2xl border border-line bg-surface p-4"
+        >
+          <label htmlFor="reply" className="block text-sm font-medium">
+            {isSupport ? "پاسخ به کاربر" : "پیام شما"}
+          </label>
+
+          <textarea
+            id="reply"
+            rows={4}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            className="w-full rounded-xl border border-line bg-bg px-4 py-3 outline-none focus:border-primary"
+          />
+
+          <AttachmentPicker images={images} onChange={setImages} />
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={busy}
+              aria-busy={busy}
+              className="rounded-xl bg-btn px-5 py-2 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:opacity-60"
+            >
+              {busy ? "در حال ارسال..." : "ارسال"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void changeStatus("closed")}
+              disabled={busy}
+              className="rounded-xl border border-line px-5 py-2 font-medium transition-colors enabled:hover:bg-hover enabled:active:bg-primary-soft disabled:opacity-60"
+            >
+              بستن تیکت
+            </button>
+          </div>
+        </form>
+      )}
+
+      <Link
+        to={isSupport ? "/desk" : "/support"}
+        className="inline-block text-sm font-bold text-primary hover:underline"
+      >
+        {isSupport ? "بازگشت به صندوق پشتیبانی" : "بازگشت به تیکت‌ها"}
+      </Link>
     </div>
   );
 }

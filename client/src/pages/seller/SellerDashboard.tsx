@@ -6,16 +6,18 @@ import useSellerAuctions from "../../hooks/useSellerAuctions";
 import { isEnded } from "../../utils/auction";
 
 export default function SellerDashboard() {
-  const { data, error, loading, reload, remove, deleteError } =
+  const { data, error, loading, reload, remove, deleteError, deletingId } =
     useSellerAuctions();
 
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorBlock error={error} onRetry={reload} />;
 
   const items = data ?? [];
+
   const running = items.filter(
     (a) => a.status === "running" && !isEnded(a),
   ).length;
+
   const waiting = items.filter((a) => a.status === "pending_review").length;
   const rejected = items.filter((a) => a.status === "rejected").length;
   const bids = items.reduce((sum, a) => sum + a.bidCount, 0);
@@ -46,6 +48,7 @@ export default function SellerDashboard() {
 
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold">آخرین مزایده‌ها</h2>
+
         <Link
           to="/seller/new"
           className="flex items-center gap-2 rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
@@ -71,7 +74,12 @@ export default function SellerDashboard() {
       ) : (
         <div className="space-y-3">
           {items.slice(0, 5).map((a) => (
-            <SellerAuctionRow key={a.id} auction={a} onDelete={remove} />
+            <SellerAuctionRow
+              key={a.id}
+              auction={a}
+              onDelete={remove}
+              deleting={deletingId === a.id}
+            />
           ))}
         </div>
       )}

@@ -31,8 +31,9 @@ const tabs: {
 ];
 
 export default function SellerAuctions() {
-  const { data, error, loading, reload, remove, deleteError } =
+  const { data, error, loading, reload, remove, deleteError, deletingId } =
     useSellerAuctions();
+
   const [tab, setTab] = useState("all");
 
   if (loading && !data) return <Loading />;
@@ -60,6 +61,7 @@ export default function SellerAuctions() {
             </button>
           ))}
         </div>
+
         <Link
           to="/seller/new"
           className="rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
@@ -84,7 +86,12 @@ export default function SellerAuctions() {
       ) : (
         <div className="space-y-3">
           {list.map((a) => (
-            <SellerAuctionRow key={a.id} auction={a} onDelete={remove} />
+            <SellerAuctionRow
+              key={a.id}
+              auction={a}
+              onDelete={remove}
+              deleting={deletingId === a.id}
+            />
           ))}
         </div>
       )}

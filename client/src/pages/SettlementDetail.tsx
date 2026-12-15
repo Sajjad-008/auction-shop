@@ -194,6 +194,7 @@ export default function SettlementDetail() {
             <button
               onClick={() => void confirm()}
               disabled={busy}
+              aria-busy={busy}
               className="rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:opacity-60"
             >
               تأیید دریافت کالا
@@ -260,6 +261,7 @@ export default function SettlementDetail() {
           <button
             type="submit"
             disabled={busy}
+            aria-busy={busy}
             className="w-full rounded-xl bg-btn py-3 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy

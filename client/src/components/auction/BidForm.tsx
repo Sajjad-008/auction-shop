@@ -23,6 +23,7 @@ const GENERIC_ERROR = "خطایی رخ داد. لطفاً دوباره تلاش 
 export default function BidForm({ auction, onPlaced }: Props) {
   const { user, notify } = useAppContext();
   const { pathname } = useLocation();
+
   const [value, setValue] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -45,6 +46,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
             حداقل پیشنهاد بعدی: {formatToman(min)}
           </p>
         </div>
+
         <Link
           to="/login"
           state={{ from: pathname }}
@@ -52,6 +54,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
         >
           ورود برای ثبت پیشنهاد
         </Link>
+
         <p className="text-center text-sm text-muted">
           حساب کاربری ندارید؟{" "}
           <Link
@@ -94,6 +97,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
       setFeedback({ ok: false, message: "مبلغ پیشنهاد را وارد کنید." });
       return;
     }
+
     if (amount < min) {
       setFeedback({
         ok: false,
@@ -101,6 +105,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
       });
       return;
     }
+
     setFeedback(null);
     setKey(newIdempotencyKey());
     setConfirming(true);
@@ -108,17 +113,22 @@ export default function BidForm({ auction, onPlaced }: Props) {
 
   const submit = async () => {
     if (submitting || !key) return;
+
     setSubmitting(true);
+
     try {
       const receipt = await placeBid(auction.id, amount, key);
+
       setFeedback({ ok: true, message: "پیشنهاد شما ثبت شد." });
       setFineBlock(false);
+
       notify({
         type: "bid",
         title: "پیشنهاد شما ثبت شد",
         text: `پیشنهاد ${formatToman(receipt.bid.amount)} برای «${auction.title}» ثبت شد.`,
         link: `/auction/${auction.id}`,
       });
+
       setValue("");
       resetConfirmation();
       onPlaced();
@@ -145,6 +155,7 @@ export default function BidForm({ auction, onPlaced }: Props) {
       <label htmlFor="bid-amount" className="block text-sm font-medium">
         مبلغ پیشنهاد شما (تومان)
       </label>
+
       <input
         id="bid-amount"
         type="text"
@@ -157,8 +168,10 @@ export default function BidForm({ auction, onPlaced }: Props) {
           feedback && !feedback.ok ? "border-danger" : "border-line"
         }`}
       />
+
       <div className="flex items-center justify-between text-xs text-muted">
         <span>حداقل پیشنهاد بعدی: {formatToman(min)}</span>
+
         {!ended && (
           <button
             type="button"
@@ -203,14 +216,17 @@ export default function BidForm({ auction, onPlaced }: Props) {
             پیشنهاد <b>{formatToman(amount)}</b> ثبت شود؟ پس از ثبت، امکان
             بازگرداندن آن وجود ندارد.
           </p>
+
           <div className="flex gap-2">
             <button
               onClick={submit}
               disabled={submitting}
+              aria-busy={submitting}
               className="flex-1 rounded-xl bg-btn py-2.5 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? "در حال ثبت..." : "تأیید"}
             </button>
+
             <button
               onClick={() => {
                 resetConfirmation();

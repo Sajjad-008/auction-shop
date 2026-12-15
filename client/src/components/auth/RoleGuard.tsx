@@ -5,7 +5,7 @@ import Forbidden from "./Forbidden";
 import type { Role } from "../../types";
 
 interface Props {
-  role: Role;
+  role: Role | Role[];
   guestOk?: boolean;
   children: ReactNode;
 }
@@ -19,7 +19,8 @@ export default function RoleGuard({ role, guestOk = false, children }: Props) {
     return <Navigate to="/login" state={{ from: pathname }} replace />;
   }
 
-  if (user.role === role) return <>{children}</>;
+  const allowed = Array.isArray(role) ? role : [role];
+  if (allowed.includes(user.role)) return <>{children}</>;
 
   return <Forbidden requiredRole={role} currentRole={user.role} />;
 }

@@ -76,6 +76,7 @@ export default function Sidebar({
   open,
   onClose,
 }: Props) {
+  const isSupport = user?.role === "support";
   const isSeller = user?.role === "seller";
   const isAdmin = user?.role === "admin";
 
@@ -122,7 +123,28 @@ export default function Sidebar({
           </button>
         </div>
 
-        {isAdmin ? (
+        {isSupport ? (
+          <>
+            <p className="px-3 pt-2 text-xs font-bold text-muted">پشتیبانی</p>
+
+            <Item
+              to="/desk"
+              end
+              icon={LifeBuoy}
+              label="صندوق پشتیبانی"
+              onClick={onClose}
+            />
+
+            <p className="px-3 pt-4 text-xs font-bold text-muted">عمومی</p>
+
+            <Item
+              to="/auctions"
+              icon={House}
+              label="مشاهده‌ی سایت"
+              onClick={onClose}
+            />
+          </>
+        ) : isAdmin ? (
           <>
             <p className="px-3 pt-2 text-xs font-bold text-muted">پنل مدیریت</p>
 
@@ -162,13 +184,6 @@ export default function Sidebar({
               icon={Bell}
               label="اعلان‌ها"
               count={counts.notifications}
-              onClick={onClose}
-            />
-
-            <Item
-              to="/support"
-              icon={LifeBuoy}
-              label="پشتیبانی"
               onClick={onClose}
             />
           </>

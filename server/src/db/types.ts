@@ -1,6 +1,6 @@
 import type { Generated, Selectable } from "kysely";
 
-export type Role = "buyer" | "seller" | "admin";
+export type Role = "buyer" | "seller" | "admin" | "support";
 export type UserStatus = "active" | "suspended";
 export type AuctionStatus = "pending_review" | "rejected" | "running";
 export type BidStatus = "active" | "void";
@@ -12,6 +12,8 @@ export type SettlementStatus =
   | "defaulted";
 export type PaymentStatus = "pending" | "succeeded" | "failed";
 export type GatewayOutcome = "success" | "failure";
+
+export type TicketStatus = "open" | "answered" | "closed";
 
 export interface UsersTable {
   id: Generated<number>;
@@ -98,6 +100,33 @@ export interface PenaltiesTable {
   waive_reason: string | null;
 }
 
+export interface TicketsTable {
+  id: Generated<number>;
+  user_id: number;
+  category: string;
+  title: string;
+  status: Generated<TicketStatus>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface TicketMessagesTable {
+  id: Generated<number>;
+  ticket_id: number;
+  author_id: number;
+  from_support: boolean;
+  body: string;
+  created_at: Generated<Date>;
+}
+
+export interface TicketImagesTable {
+  id: Generated<number>;
+  message_id: number;
+  position: number;
+  content_type: string;
+  data: Buffer;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -109,6 +138,9 @@ export interface Database {
   settlements: SettlementsTable;
   payments: PaymentsTable;
   penalties: PenaltiesTable;
+  tickets: TicketsTable;
+  ticket_messages: TicketMessagesTable;
+  ticket_images: TicketImagesTable;
 }
 
 export interface SettlementsTable {

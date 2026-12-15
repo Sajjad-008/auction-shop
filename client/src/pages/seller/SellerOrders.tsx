@@ -23,10 +23,12 @@ export default function SellerOrders() {
     (signal) => listSellerSettlements(signal),
     [],
   );
+
   const [busy, setBusy] = useState<number | null>(null);
   const [message, setMessage] = useState("");
 
   if (loading && !data) return <Loading />;
+
   if (error && !data) return <ErrorBlock error={error} onRetry={reload} />;
 
   const items = data ?? [];
@@ -34,6 +36,7 @@ export default function SellerOrders() {
   const ship = async (id: number) => {
     setBusy(id);
     setMessage("");
+
     try {
       await shipSettlement(id);
       reload();
@@ -62,8 +65,10 @@ export default function SellerOrders() {
           {message}
         </p>
       )}
+
       {items.map((s) => {
         const meta = settlementStatusMeta[s.status];
+
         return (
           <article
             key={s.id}
@@ -72,10 +77,12 @@ export default function SellerOrders() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-bold">{s.auctionTitle}</h2>
+
                 <p className="text-sm text-muted">
                   مبلغ: {formatToman(s.amount)} • {timeAgo(s.createdAt)}
                 </p>
               </div>
+
               <span
                 className={`rounded-full px-3 py-1 text-xs font-bold ${meta.cls}`}
               >
@@ -90,7 +97,9 @@ export default function SellerOrders() {
                 <p className="font-bold">
                   {s.address.recipientName} • {s.address.phone}
                 </p>
+
                 <p>کد پستی: {s.address.postalCode}</p>
+
                 <p className="leading-7">{s.address.address}</p>
               </div>
             )}
@@ -99,6 +108,7 @@ export default function SellerOrders() {
               <button
                 onClick={() => void ship(s.id)}
                 disabled={busy === s.id}
+                aria-busy={busy === s.id}
                 className="rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:opacity-60"
               >
                 {busy === s.id ? "در حال ثبت..." : "ثبت ارسال کالا"}

@@ -17,14 +17,17 @@ const statusMeta: Record<PenaltyStatus, { label: string; cls: string }> = {
 
 export default function Penalties() {
   const navigate = useNavigate();
+
   const { data, error, loading, reload } = useApi(
     (signal) => listMyPenalties(signal),
     [],
   );
+
   const [busy, setBusy] = useState<number | null>(null);
   const [message, setMessage] = useState("");
 
   if (loading && !data) return <Loading />;
+
   if (error && !data) return <ErrorBlock error={error} onRetry={reload} />;
 
   const items = data ?? [];
@@ -32,6 +35,7 @@ export default function Penalties() {
   const pay = async (id: number) => {
     setBusy(id);
     setMessage("");
+
     try {
       const payment = await startPenaltyPayment(id);
       navigate(payment.paymentUrl);
@@ -65,6 +69,7 @@ export default function Penalties() {
       ) : (
         items.map((p) => {
           const meta = statusMeta[p.status];
+
           return (
             <article
               key={p.id}
@@ -73,11 +78,13 @@ export default function Penalties() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="font-bold">{p.auctionTitle}</h2>
+
                   <p className="text-sm text-muted">
                     جریمه‌ی عدم پرداخت ({p.ratePercent.toLocaleString("fa-IR")}
                     ٪) • {timeAgo(p.createdAt)}
                   </p>
                 </div>
+
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-bold ${meta.cls}`}
                 >
@@ -99,6 +106,7 @@ export default function Penalties() {
                 <button
                   onClick={() => void pay(p.id)}
                   disabled={busy === p.id}
+                  aria-busy={busy === p.id}
                   className="rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:opacity-60"
                 >
                   {busy === p.id ? "لطفاً صبر کنید..." : "پرداخت جریمه"}

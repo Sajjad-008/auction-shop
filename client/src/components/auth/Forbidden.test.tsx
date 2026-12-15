@@ -5,7 +5,11 @@ import Forbidden from "./Forbidden";
 import { roleLabels } from "../../utils/paths";
 import type { Role } from "../../types";
 
-const renderPage = (requiredRole: Role, currentRole: Role, path = "/") =>
+const renderPage = (
+  requiredRole: Role | Role[],
+  currentRole: Role,
+  path = "/",
+) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <Forbidden requiredRole={requiredRole} currentRole={currentRole} />
@@ -21,6 +25,15 @@ describe("Forbidden", () => {
   it("names the required account type", () => {
     renderPage("admin", "buyer");
     expect(screen.getByText(new RegExp(roleLabels.admin))).toBeInTheDocument();
+  });
+
+  it("names every role when several are allowed", () => {
+    renderPage(["buyer", "seller"], "admin");
+    expect(
+      screen.getByText(
+        new RegExp(`${roleLabels.buyer} یا ${roleLabels.seller}`),
+      ),
+    ).toBeInTheDocument();
   });
 
   it("links a buyer back to the auction list", () => {

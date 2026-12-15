@@ -6,6 +6,7 @@ import {
   getDescendantSlugs,
   isLeaf,
   leafOptions,
+  reorderSiblings,
 } from "./categoryTree";
 import { sampleCategories as list } from "../test/categories";
 
@@ -85,6 +86,57 @@ describe("leafOptions", () => {
       { slug: "tablets", label: "الکترونیک › موبایل و تبلت › تبلت" },
       { slug: "cameras", label: "الکترونیک › دوربین" },
       { slug: "art", label: "هنر" },
+    ]);
+  });
+});
+
+describe("reorderSiblings", () => {
+  const items = [
+    { slug: "a", parentSlug: null, position: 1 },
+    { slug: "b", parentSlug: null, position: 2 },
+    { slug: "c", parentSlug: null, position: 3 },
+    { slug: "a1", parentSlug: "a", position: 1 },
+    { slug: "a2", parentSlug: "a", position: 2 },
+  ];
+
+  it("swaps a category with its neighbour and renumbers only what changed", () => {
+    expect(reorderSiblings(items, "b", "up")).toEqual([
+      { slug: "b", position: 1 },
+      { slug: "a", position: 2 },
+    ]);
+
+    expect(reorderSiblings(items, "b", "down")).toEqual([
+      { slug: "c", position: 2 },
+      { slug: "b", position: 3 },
+    ]);
+  });
+
+  it("does nothing at the edges and for unknown categories", () => {
+    expect(reorderSiblings(items, "a", "up")).toEqual([]);
+    expect(reorderSiblings(items, "c", "down")).toEqual([]);
+    expect(reorderSiblings(items, "nope", "up")).toEqual([]);
+  });
+
+  it("only considers siblings under the same parent", () => {
+    expect(reorderSiblings(items, "a2", "up")).toEqual([
+      { slug: "a2", position: 1 },
+      { slug: "a1", position: 2 },
+    ]);
+
+    expect(reorderSiblings(items, "a2", "down")).toEqual([]);
+  });
+
+  it("repairs duplicate and gapped positions while moving", () => {
+    const messy = [
+      { slug: "x", parentSlug: null, position: 5 },
+      { slug: "y", parentSlug: null, position: 5 },
+      { slug: "z", parentSlug: null, position: 40 },
+    ];
+
+    expect(reorderSiblings(messy, "z", "up")).toEqual([
+      { slug: "x", position: 1 },
+      { slug: "z", position: 2 },
+      { slug: "y", position: 3 },
     ]);
   });
 });

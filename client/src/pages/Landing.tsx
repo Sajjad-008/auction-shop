@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   Check,
-  CircleDollarSign,
   Gavel,
   Handshake,
   History,
@@ -13,8 +12,6 @@ import {
   Store,
   Sun,
   Timer,
-  Trophy,
-  UserPlus,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import AnimatedNumber from "../components/ui/AnimatedNumber";
@@ -31,6 +28,8 @@ import { panelPath } from "../utils/paths";
 import type { User } from "../types";
 import HeroAnimation from "../components/landing/HeroAnimation";
 import LandingShowcase from "../components/landing/LandingShowcase";
+import LandingProcess from "../components/landing/LandingProcess";
+import LandingRules from "../components/landing/LandingRules";
 
 interface Props {
   user: User | null;
@@ -43,24 +42,6 @@ interface Feature {
   title: string;
   text: string;
 }
-
-const steps: Feature[] = [
-  {
-    icon: UserPlus,
-    title: "ثبت‌نام کنید",
-    text: "با ایمیل خود در چند ثانیه حساب کاربری بسازید. مشاهده‌ی مزایده‌ها بدون ثبت‌نام نیز آزاد است.",
-  },
-  {
-    icon: CircleDollarSign,
-    title: "پیشنهاد دهید",
-    text: "مزایده‌ی مورد نظر خود را انتخاب کنید و پیشنهادی بالاتر از قیمت فعلی ثبت کنید.",
-  },
-  {
-    icon: Trophy,
-    title: "برنده شوید",
-    text: "اگر تا پایان زمان مزایده بالاترین پیشنهاد از آنِ شما باشد، برنده‌ی مزایده خواهید بود و اعلان آن را دریافت می‌کنید.",
-  },
-];
 
 const reasons: Feature[] = [
   {
@@ -271,9 +252,7 @@ export default function Landing({ user, dark, onToggleTheme }: Props) {
                       {formatToman(getCurrentPrice(featured))}
                     </p>
                   </div>
-                  {featured.endAt && (
-                    <CountdownTimer endAt={featured.endAt} />
-                  )}{" "}
+                  {featured.endAt && <CountdownTimer endAt={featured.endAt} />}
                 </div>
               </div>
             </Link>
@@ -282,29 +261,8 @@ export default function Landing({ user, dark, onToggleTheme }: Props) {
 
         <LandingShowcase auctions={auctions} />
 
-        <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-12">
-          <SectionHead
-            title="چگونه کار می‌کند؟"
-            text="تنها سه گام تا برنده شدن."
-          />
-          <div className="grid gap-4 md:grid-cols-3">
-            {steps.map((s, i) => (
-              <div
-                key={s.title}
-                className="space-y-3 rounded-2xl border border-line bg-surface p-6"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft font-bold text-primary">
-                    {(i + 1).toLocaleString("fa-IR")}
-                  </span>
-                  <s.icon size={22} className="text-muted" />
-                </div>
-                <h3 className="text-lg font-bold">{s.title}</h3>
-                <p className="leading-7 text-muted">{s.text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+        <LandingProcess />
+        <LandingRules />
 
         <section
           id="stats"

@@ -22,6 +22,7 @@ const statusLabel: Record<PenaltyStatus, string> = {
 export default function AdminPenalties() {
   const penalties = useApi((signal) => listAdminPenalties(signal), []);
   const suspended = useApi((signal) => listSuspendedUsers(signal), []);
+
   const [waiving, setWaiving] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,6 +34,7 @@ export default function AdminPenalties() {
   ) {
     return <Loading />;
   }
+
   if (penalties.error && !penalties.data) {
     return <ErrorBlock error={penalties.error} onRetry={penalties.reload} />;
   }
@@ -43,6 +45,7 @@ export default function AdminPenalties() {
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
     setMessage("");
+
     try {
       await action();
       setWaiving(null);
@@ -61,6 +64,7 @@ export default function AdminPenalties() {
       setMessage("دلیل بخشودگی را بنویسید.");
       return;
     }
+
     void run(() => waivePenalty(id, reason.trim()));
   };
 
@@ -77,6 +81,7 @@ export default function AdminPenalties() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">حساب‌های مسدودشده</h2>
+
         {accounts.length === 0 ? (
           <p className="rounded-2xl border border-line bg-surface py-8 text-center text-muted">
             حساب مسدودشده‌ای نیست.
@@ -89,13 +94,16 @@ export default function AdminPenalties() {
             >
               <div>
                 <p className="font-bold">{u.name}</p>
+
                 <p className="text-sm text-muted" dir="ltr">
                   {u.email}
                 </p>
               </div>
+
               <button
                 onClick={() => void run(() => reactivateUser(u.id))}
                 disabled={busy}
+                aria-busy={busy}
                 className="rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:opacity-60"
               >
                 فعال‌سازی
@@ -107,6 +115,7 @@ export default function AdminPenalties() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">جریمه‌ها</h2>
+
         {fines.length === 0 ? (
           <p className="rounded-2xl border border-line bg-surface py-8 text-center text-muted">
             جریمه‌ای ثبت نشده است.
@@ -120,10 +129,12 @@ export default function AdminPenalties() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="font-bold">{f.auctionTitle}</h3>
+
                   <p className="text-sm text-muted">
                     {f.userName} ({f.userEmail}) • {timeAgo(f.createdAt)}
                   </p>
                 </div>
+
                 <span className="rounded-full bg-line px-3 py-1 text-xs font-bold text-muted">
                   {statusLabel[f.status]}
                 </span>
@@ -133,6 +144,7 @@ export default function AdminPenalties() {
                 {formatToman(f.amount)} ({f.ratePercent.toLocaleString("fa-IR")}
                 ٪)
               </p>
+
               {f.waiveReason && (
                 <p className="text-sm text-muted">
                   دلیل بخشودگی: {f.waiveReason}
@@ -148,6 +160,7 @@ export default function AdminPenalties() {
                     >
                       دلیل بخشودگی
                     </label>
+
                     <textarea
                       id={`reason-${f.id}`}
                       rows={2}
@@ -155,14 +168,17 @@ export default function AdminPenalties() {
                       onChange={(e) => setReason(e.target.value)}
                       className="w-full rounded-xl border border-line bg-bg px-4 py-3 outline-none focus:border-primary"
                     />
+
                     <div className="flex gap-2">
                       <button
                         onClick={() => submitWaive(f.id)}
                         disabled={busy}
+                        aria-busy={busy}
                         className="rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:opacity-60"
                       >
                         ثبت بخشودگی
                       </button>
+
                       <button
                         onClick={() => {
                           setWaiving(null);

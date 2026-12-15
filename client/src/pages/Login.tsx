@@ -31,6 +31,7 @@ export default function Login({ user, onLogin, dark, onToggleTheme }: Props) {
     email: validateEmail(values.email),
     password: validateRequired(values.password),
   };
+
   const show = (k: keyof typeof errors) =>
     (touched[k] || submitted) && errors[k];
 
@@ -38,6 +39,7 @@ export default function Login({ user, onLogin, dark, onToggleTheme }: Props) {
     setValues((v) => ({ ...v, [e.target.name]: e.target.value }));
     setFormError("");
   };
+
   const handleBlur = (e: FocusEvent<HTMLInputElement>) =>
     setTouched((t) => ({ ...t, [e.target.name]: true }));
 
@@ -45,9 +47,11 @@ export default function Login({ user, onLogin, dark, onToggleTheme }: Props) {
     e.preventDefault();
     setSubmitted(true);
     setFormError("");
+
     if (submitting || Object.values(errors).some(Boolean)) return;
 
     setSubmitting(true);
+
     try {
       await onLogin(values.email.trim(), values.password);
     } catch (error) {
@@ -89,6 +93,7 @@ export default function Login({ user, onLogin, dark, onToggleTheme }: Props) {
           onBlur={handleBlur}
           error={show("email")}
         />
+
         <FormField
           label="رمز عبور"
           name="password"
@@ -113,6 +118,7 @@ export default function Login({ user, onLogin, dark, onToggleTheme }: Props) {
         <button
           type="submit"
           disabled={submitting}
+          aria-busy={submitting}
           className="w-full rounded-xl bg-btn py-3 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? "در حال ورود..." : "ورود"}
