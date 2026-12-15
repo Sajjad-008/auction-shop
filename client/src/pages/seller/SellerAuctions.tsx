@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ErrorBlock, Loading } from "../../components/ui/StatusBlocks";
 import SellerAuctionRow from "../../components/seller/SellerAuctionRow";
 import useSellerAuctions from "../../hooks/useSellerAuctions";
@@ -36,6 +36,8 @@ export default function SellerAuctions() {
 
   const [tab, setTab] = useState("all");
 
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
+
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorBlock error={error} onRetry={reload} />;
 
@@ -44,6 +46,15 @@ export default function SellerAuctions() {
 
   return (
     <div className="space-y-4">
+      {notice && (
+        <p
+          role="status"
+          className="rounded-xl bg-primary-soft px-4 py-3 text-sm font-medium text-primary"
+        >
+          {notice}
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {tabs.map((t) => (

@@ -22,6 +22,11 @@ import { createHttpAiModerator } from "./modules/moderation/aiModerator.js";
 import { createLayeredModerator } from "./modules/moderation/layered.js";
 import { createTicketsRepository } from "./modules/tickets/repository.js";
 import { createTicketsService } from "./modules/tickets/service.js";
+import { createFavoritesRepository } from "./modules/favorites/repository.js";
+import { createFavoritesService } from "./modules/favorites/service.js";
+import { createNotifier } from "./modules/notifications/notifier.js";
+import { createNotificationsRepository } from "./modules/notifications/repository.js";
+import { createNotificationsService } from "./modules/notifications/service.js";
 
 dotenv.config({ quiet: true });
 
@@ -39,6 +44,13 @@ const start = (): void => {
 
   const logger = createLogger(config.LOG_LEVEL);
   const db = createDb(config.DATABASE_URL);
+
+  const notificationsRepo = createNotificationsRepository(db);
+  const notifier = createNotifier(notificationsRepo, (error) =>
+    logger.warn("notification_failed", {
+      message: error instanceof Error ? error.message : "unknown",
+    }),
+  );
 
   const checkDb = async (): Promise<boolean> => {
     try {
@@ -63,17 +75,22 @@ const start = (): void => {
         })
       : undefined;
 
-  const tickets = createTicketsService(createTicketsRepository(db));
+  const tickets = createTicketsService(createTicketsRepository(db), {
+    notifier,
+  });
 
   logger.info("moderation_configured", { ai: ai !== undefined });
 
   const auctions = createAuctionsService(createAuctionsRepository(db), {
     moderator: createLayeredModerator(createRuleBasedModerator(), ai),
+    notifier,
   });
 
   const categories = createCategoriesService(createCategoriesRepository(db));
 
-  const bidding = createBiddingService(createBiddingRepository(db));
+  const bidding = createBiddingService(createBiddingRepository(db), {
+    notifier,
+  });
 
   const settlementsRepo = createSettlementsRepository(db);
   const gateway = createSimulatedGateway(settlementsRepo);
@@ -88,10 +105,12 @@ const start = (): void => {
       maxReopens: config.MAX_REOPENS,
       retentionHours: config.RETENTION_HOURS,
     },
+    notifier,
   });
 
   const penalties = createPenaltiesService(createPenaltiesRepository(db), {
     gateway,
+    notifier,
   });
 
   const app = createApp({
@@ -105,6 +124,8 @@ const start = (): void => {
     penalties,
     categories,
     tickets,
+    favorites: createFavoritesService(createFavoritesRepository(db)),
+    notifications: createNotificationsService(notificationsRepo),
   });
 
   const server = app.listen(config.PORT, () => {

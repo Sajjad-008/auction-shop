@@ -13,6 +13,11 @@ export interface BidResponse {
   };
 }
 
+export interface BidNotice {
+  title: string;
+  previousLeaderId: number | null;
+}
+
 export type RejectionReason =
   | "NOT_FOUND"
   | "ENDED"
@@ -23,7 +28,7 @@ export type RejectionReason =
   | "BARRED";
 
 export type PlaceBidOutcome =
-  | { kind: "placed"; response: BidResponse }
+  | { kind: "placed"; response: BidResponse; notice: BidNotice }
   | { kind: "replayed"; response: BidResponse }
   | { kind: "rejected"; reason: RejectionReason; minNextBid?: number };
 
@@ -81,6 +86,7 @@ export const createBiddingRepository = (
             ) {
               throw new Rollback({ kind: "rejected", reason: "KEY_REUSED" });
             }
+
             return {
               kind: "replayed",
               response: JSON.parse(existing.response) as BidResponse,
@@ -94,8 +100,10 @@ export const createBiddingRepository = (
             .where("status", "=", "unpaid")
             .limit(1)
             .executeTakeFirst();
-          if (unpaidFine)
+
+          if (unpaidFine) {
             throw new Rollback({ kind: "rejected", reason: "FINE_UNPAID" });
+          }
 
           const barred = await trx
             .selectFrom("settlements")
@@ -105,8 +113,10 @@ export const createBiddingRepository = (
             .where("status", "=", "defaulted")
             .limit(1)
             .executeTakeFirst();
-          if (barred)
+
+          if (barred) {
             throw new Rollback({ kind: "rejected", reason: "BARRED" });
+          }
 
           const updated = await trx
             .updateTable("auctions")
@@ -146,19 +156,23 @@ export const createBiddingRepository = (
             ) {
               throw new Rollback({ kind: "rejected", reason: "NOT_FOUND" });
             }
+
             if (current.end_at.getTime() <= now.getTime()) {
               throw new Rollback({ kind: "rejected", reason: "ENDED" });
             }
+
             if (current.highest_bidder_id === userId) {
               throw new Rollback({
                 kind: "rejected",
                 reason: "ALREADY_HIGHEST",
               });
             }
+
             const minNextBid =
               current.highest_bid === null
                 ? current.start_price
                 : current.highest_bid + current.bid_step;
+
             throw new Rollback({
               kind: "rejected",
               reason: "TOO_LOW",
@@ -175,6 +189,23 @@ export const createBiddingRepository = (
               created_at: now,
             })
             .returning(["id", "created_at"])
+            .executeTakeFirstOrThrow();
+
+          // برنده‌ی قبلی: صاحب بالاترین پیشنهاد فعالِ کمتر از این مبلغ
+          const previous = await trx
+            .selectFrom("bids")
+            .select("user_id")
+            .where("auction_id", "=", auctionId)
+            .where("status", "=", "active")
+            .where("amount", "<", amount)
+            .orderBy("amount", "desc")
+            .limit(1)
+            .executeTakeFirst();
+
+          const titled = await trx
+            .selectFrom("auctions")
+            .select("title")
+            .where("id", "=", auctionId)
             .executeTakeFirstOrThrow();
 
           const response: BidResponse = {
@@ -195,7 +226,14 @@ export const createBiddingRepository = (
             .where("key", "=", idempotencyKey)
             .execute();
 
-          return { kind: "placed", response };
+          return {
+            kind: "placed",
+            response,
+            notice: {
+              title: titled.title,
+              previousLeaderId: previous?.user_id ?? null,
+            },
+          };
         });
     } catch (error) {
       if (error instanceof Rollback) return error.outcome;

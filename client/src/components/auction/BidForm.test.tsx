@@ -22,6 +22,7 @@ const detail = (overrides: Partial<AuctionDetail> = {}): AuctionDetail => ({
   reviewReason: null,
   myStatus: null,
   bids: [],
+  images: [],
   ...overrides,
 });
 
@@ -43,9 +44,9 @@ const receipt = {
 };
 
 const renderForm = (user: User | null, auction: AuctionDetail = detail()) => {
-  const notify = vi.fn();
   const onPlaced = vi.fn();
-  const context = { user, notify } as unknown as AppContext;
+  const context = { user } as unknown as AppContext;
+
   render(
     <MemoryRouter initialEntries={["/auction/5"]}>
       <Routes>
@@ -58,7 +59,8 @@ const renderForm = (user: User | null, auction: AuctionDetail = detail()) => {
       </Routes>
     </MemoryRouter>,
   );
-  return { notify, onPlaced };
+
+  return { onPlaced };
 };
 
 const typeAmount = async (value: string) => {
@@ -96,7 +98,7 @@ describe("BidForm for other visitors", () => {
 describe("BidForm for a buyer", () => {
   it("places a bid after confirmation and asks the page to refresh", async () => {
     vi.mocked(placeBid).mockResolvedValue(receipt);
-    const { notify, onPlaced } = renderForm(userWith("buyer"));
+    const { onPlaced } = renderForm(userWith("buyer"));
 
     const user = await typeAmount("1000000");
     await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
@@ -108,7 +110,6 @@ describe("BidForm for a buyer", () => {
       1_000_000,
       expect.stringMatching(KEY_PATTERN),
     );
-    expect(notify).toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent(/ثبت شد/);
   });
 

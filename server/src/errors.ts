@@ -81,6 +81,9 @@ export const messages = {
   messageNotFound: "پیام مورد نظر یافت نشد.",
   ticketClosed: "این تیکت بسته شده است. برای ادامه، آن را دوباره باز کنید.",
   tooManyImages: "هر پیام حداکثر دو تصویر می‌تواند داشته باشد.",
+  tooManyAuctionImages: "هر مزایده حداکثر ۶ تصویر می‌تواند داشته باشد.",
+  imageNotFound: "تصویر مورد نظر یافت نشد.",
+  notificationNotFound: "اعلان مورد نظر یافت نشد.",
 };
 
 export const sendError = (

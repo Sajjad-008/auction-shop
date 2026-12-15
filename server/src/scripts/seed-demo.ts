@@ -18,7 +18,7 @@ interface DemoAuction {
   bidStep: number;
   endInMinutes: number;
   bids: number;
-  image: string;
+  images: string[];
 }
 
 const demo: DemoAuction[] = [
@@ -31,7 +31,7 @@ const demo: DemoAuction[] = [
     bidStep: 250_000,
     endInMinutes: 165,
     bids: 3,
-    image: "auction-1.jpg",
+    images: ["auction-1.jpg", "auction-3.jpg", "auction-5.jpg"],
   },
   {
     title: "گوشی هوشمند پرچمدار",
@@ -42,7 +42,7 @@ const demo: DemoAuction[] = [
     bidStep: 500_000,
     endInMinutes: 4,
     bids: 2,
-    image: "auction-2.jpg",
+    images: ["auction-2.jpg"],
   },
   {
     title: "دوربین آنالوگ قدیمی",
@@ -53,7 +53,7 @@ const demo: DemoAuction[] = [
     bidStep: 200_000,
     endInMinutes: 100,
     bids: 1,
-    image: "auction-3.jpg",
+    images: ["auction-3.jpg"],
   },
   {
     title: "فرش دستباف کاشان",
@@ -64,7 +64,7 @@ const demo: DemoAuction[] = [
     bidStep: 1_000_000,
     endInMinutes: -10,
     bids: 1,
-    image: "auction-4.jpg",
+    images: ["auction-4.jpg"],
   },
   {
     title: "هدفون حرفه‌ای استودیویی",
@@ -75,7 +75,7 @@ const demo: DemoAuction[] = [
     bidStep: 100_000,
     endInMinutes: 240,
     bids: 1,
-    image: "auction-5.jpg",
+    images: ["auction-5.jpg"],
   },
   {
     title: "تابلوی نقاشی رنگ‌روغن",
@@ -86,7 +86,7 @@ const demo: DemoAuction[] = [
     bidStep: 400_000,
     endInMinutes: 60,
     bids: 2,
-    image: "auction-6.jpg",
+    images: ["auction-6.jpg"],
   },
 ];
 
@@ -97,18 +97,21 @@ const run = async (): Promise<number> => {
   }
 
   const db = createDb(loadDatabaseConfig(process.env).DATABASE_URL);
+
   try {
     const exists = await db
       .selectFrom("users")
       .select("id")
       .where("email", "=", "seller@demo.test")
       .executeTakeFirst();
+
     if (exists) {
       console.log("Demo data already exists. Nothing to do.");
       return 0;
     }
 
     const passwordHash = await hashPassword(PASSWORD);
+
     const addUser = async (
       name: string,
       email: string,
@@ -119,6 +122,7 @@ const run = async (): Promise<number> => {
         .values({ name, email, password_hash: passwordHash, role })
         .returning("id")
         .executeTakeFirstOrThrow();
+
       return row.id;
     };
 
@@ -127,6 +131,7 @@ const run = async (): Promise<number> => {
       "seller@demo.test",
       "seller",
     );
+
     const buyerIds = [
       await addUser("علی رضایی", "ali@demo.test", "buyer"),
       await addUser("مریم احمدی", "maryam@demo.test", "buyer"),
@@ -138,6 +143,7 @@ const run = async (): Promise<number> => {
       .selectFrom("categories")
       .select(["id", "slug"])
       .execute();
+
     const categoryIds = new Map(categoryRows.map((c) => [c.slug, c.id]));
     const now = Date.now();
 
@@ -146,6 +152,7 @@ const run = async (): Promise<number> => {
         { length: item.bids },
         (_, i) => item.startPrice + i * item.bidStep,
       );
+
       const lastBidder =
         item.bids > 0 ? buyerIds[(item.bids - 1) % buyerIds.length] : null;
 
@@ -182,29 +189,45 @@ const run = async (): Promise<number> => {
           .execute();
       }
 
-      try {
-        const file = path.resolve(
-          process.cwd(),
-          "..",
-          "client",
-          "public",
-          "images",
-          item.image,
-        );
-        const data = await readFile(file);
-        await db
-          .insertInto("auction_images")
-          .values({ auction_id: auction.id, content_type: "image/jpeg", data })
-          .execute();
+      let position = 0;
+
+      for (const file of item.images) {
+        try {
+          const data = await readFile(
+            path.resolve(
+              process.cwd(),
+              "..",
+              "client",
+              "public",
+              "images",
+              file,
+            ),
+          );
+
+          position += 1;
+
+          await db
+            .insertInto("auction_images")
+            .values({
+              auction_id: auction.id,
+              position,
+              content_type: "image/jpeg",
+              data,
+            })
+            .execute();
+        } catch {
+          console.warn(
+            `No image "${file}" for "${item.title}"; continuing without it.`,
+          );
+        }
+      }
+
+      if (position > 0) {
         await db
           .updateTable("auctions")
           .set({ has_image: true })
           .where("id", "=", auction.id)
           .execute();
-      } catch {
-        console.warn(
-          `No image for "${item.title}" (${item.image}); continuing without it.`,
-        );
       }
     }
 
@@ -212,6 +235,7 @@ const run = async (): Promise<number> => {
     console.log(
       `Accounts (password: ${PASSWORD}): seller@demo.test, ali@demo.test, maryam@demo.test, reza@demo.test`,
     );
+
     return 0;
   } finally {
     await db.destroy();

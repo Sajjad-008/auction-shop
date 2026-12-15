@@ -1,5 +1,8 @@
 import { AppError, messages } from "../../errors.js";
 import type { PublicUser } from "../identity/service.js";
+import { noopNotifier } from "../notifications/notifier.js";
+import type { Notifier } from "../notifications/notifier.js";
+import { templates } from "../notifications/templates.js";
 import type {
   BiddingRepository,
   BidResponse,
@@ -7,6 +10,7 @@ import type {
 } from "./repository.js";
 
 export interface BiddingOptions {
+  notifier?: Notifier;
   now?: () => Date;
 }
 
@@ -44,6 +48,7 @@ export const createBiddingService = (
   options: BiddingOptions = {},
 ) => {
   const now = options.now ?? (() => new Date());
+  const notifier = options.notifier ?? noopNotifier;
 
   return {
     async placeBid(
@@ -65,6 +70,24 @@ export const createBiddingService = (
       });
 
       if (outcome.kind === "rejected") throw toError(outcome);
+
+      if (outcome.kind === "placed") {
+        const { title, previousLeaderId } = outcome.notice;
+        const amount = outcome.response.bid.amount;
+
+        await notifier.notify({
+          userId: user.id,
+          ...templates.bidPlaced({ auctionId, title, amount }),
+        });
+
+        if (previousLeaderId !== null && previousLeaderId !== user.id) {
+          await notifier.notify({
+            userId: previousLeaderId,
+            ...templates.outbid({ auctionId, title, amount }),
+          });
+        }
+      }
+
       return {
         replayed: outcome.kind === "replayed",
         response: outcome.response,

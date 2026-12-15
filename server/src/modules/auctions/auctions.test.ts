@@ -42,11 +42,6 @@ const goodAuction = {
   durationMinutes: 60,
 };
 
-const png = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.alloc(64),
-]);
-
 interface Seed {
   title: string;
   category?: string;
@@ -529,90 +524,174 @@ describe.skipIf(!url)("catalog API", () => {
   });
 
   describe("auction images", () => {
-    it("stores an image for the owner and serves it back", async () => {
+    const SIGNATURE = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    const pngWith = (marker: number) =>
+      Buffer.concat([SIGNATURE, Buffer.alloc(64, marker)]);
+    type Agent = ReturnType<typeof request.agent>;
+    const upload = (
+      agent: Agent,
+      id: number,
+      data: Buffer,
+      type = "image/png",
+    ) =>
+      agent
+        .post(`/api/v1/auctions/${id}/images`)
+        .set("Content-Type", type)
+        .send(data);
+
+    const setup = async () => {
       const seller = await signUp(
         "seller",
         "فروشنده نمونه",
         "seller@example.com",
       );
       const id = await seed(seller.id, { title: "ساعت مچی کلاسیک" });
+      return { seller, id };
+    };
 
-      const upload = await seller.agent
-        .put(`/api/v1/auctions/${id}/image`)
-        .set("Content-Type", "image/png")
-        .send(png);
-      expect(upload.status).toBe(204);
+    it("stores several images in order and serves each one", async () => {
+      const { seller, id } = await setup();
+      for (const [index, marker] of [1, 2, 3].entries()) {
+        const res = await upload(seller.agent, id, pngWith(marker));
+        expect(res.status).toBe(201);
+        expect(res.body.position).toBe(index + 1);
+      }
 
       const detail = await request(app).get(`/api/v1/auctions/${id}`);
-      expect(detail.body.auction.image).toBe(`/api/v1/auctions/${id}/image`);
+      expect(detail.body.auction.images).toEqual(
+        [1, 2, 3].map((n) => `/api/v1/auctions/${id}/images/${n}`),
+      );
+      expect(detail.body.auction.image).toBe(`/api/v1/auctions/${id}/images/1`);
 
-      const image = await request(app).get(`/api/v1/auctions/${id}/image`);
-      expect(image.status).toBe(200);
-      expect(image.headers["content-type"]).toContain("image/png");
-      expect(Buffer.isBuffer(image.body) && image.body.equals(png)).toBe(true);
+      const second = await request(app).get(`/api/v1/auctions/${id}/images/2`);
+      expect(second.status).toBe(200);
+      expect(second.headers["content-type"]).toContain("image/png");
+      expect(
+        Buffer.isBuffer(second.body) && second.body.equals(pngWith(2)),
+      ).toBe(true);
     });
 
-    it("answers 404 when there is no image", async () => {
-      const seller = await signUp(
-        "seller",
-        "فروشنده نمونه",
-        "seller@example.com",
-      );
-      const id = await seed(seller.id, { title: "ساعت مچی کلاسیک" });
+    it("uses the first image as the cover in lists", async () => {
+      const { seller, id } = await setup();
+      await upload(seller.agent, id, pngWith(1));
+      await upload(seller.agent, id, pngWith(2));
+      const list = await request(app).get("/api/v1/auctions");
+      expect(list.body.items[0].image).toBe(`/api/v1/auctions/${id}/images/1`);
+    });
+
+    it("has no images and no cover until something is uploaded", async () => {
+      const { id } = await setup();
+      const detail = await request(app).get(`/api/v1/auctions/${id}`);
+      expect(detail.body.auction.images).toEqual([]);
+      expect(detail.body.auction.image).toBeNull();
       expect(
-        (await request(app).get(`/api/v1/auctions/${id}/image`)).status,
+        (await request(app).get(`/api/v1/auctions/${id}/images/1`)).status,
       ).toBe(404);
     });
 
-    it("rejects files that are not images, whatever their declared type", async () => {
-      const seller = await signUp(
-        "seller",
-        "فروشنده نمونه",
-        "seller@example.com",
-      );
-      const id = await seed(seller.id, { title: "ساعت مچی کلاسیک" });
+    it("accepts at most six images", async () => {
+      const { seller, id } = await setup();
+      for (let n = 1; n <= 6; n += 1) {
+        expect((await upload(seller.agent, id, pngWith(n))).status).toBe(201);
+      }
+      const seventh = await upload(seller.agent, id, pngWith(7));
+      expect(seventh.status).toBe(409);
+      expect(seventh.body.code).toBe("TOO_MANY_IMAGES");
+    });
 
-      const fake = await seller.agent
-        .put(`/api/v1/auctions/${id}/image`)
-        .set("Content-Type", "image/png")
-        .send(Buffer.from("not an image"));
+    it("rejects files that are not images, whatever their declared type, and oversized images", async () => {
+      const { seller, id } = await setup();
+      const fake = await upload(seller.agent, id, Buffer.from("not an image"));
       expect(fake.status).toBe(415);
       expect(fake.body.code).toBe("INVALID_IMAGE");
-
-      const text = await seller.agent
-        .put(`/api/v1/auctions/${id}/image`)
-        .set("Content-Type", "text/plain")
-        .send("hello");
-      expect(text.status).toBe(415);
+      expect(
+        (await upload(seller.agent, id, Buffer.from("hello"), "text/plain"))
+          .status,
+      ).toBe(415);
+      expect(
+        (
+          await upload(
+            seller.agent,
+            id,
+            Buffer.concat([pngWith(1), Buffer.alloc(400_000)]),
+          )
+        ).status,
+      ).toBe(413);
     });
 
-    it("rejects oversized images", async () => {
-      const seller = await signUp(
-        "seller",
-        "فروشنده نمونه",
-        "seller@example.com",
-      );
-      const id = await seed(seller.id, { title: "ساعت مچی کلاسیک" });
-      const res = await seller.agent
-        .put(`/api/v1/auctions/${id}/image`)
-        .set("Content-Type", "image/png")
-        .send(Buffer.concat([png, Buffer.alloc(400_000)]));
-      expect(res.status).toBe(413);
-    });
-
-    it("does not let another seller change the image", async () => {
-      const seller = await signUp(
-        "seller",
-        "فروشنده نمونه",
-        "seller@example.com",
-      );
+    it("lets only the owner add and remove images", async () => {
+      const { seller, id } = await setup();
       const other = await signUp("seller", "فروشنده دیگر", "other@example.com");
-      const id = await seed(seller.id, { title: "ساعت مچی کلاسیک" });
-      const res = await other.agent
-        .put(`/api/v1/auctions/${id}/image`)
-        .set("Content-Type", "image/png")
-        .send(png);
-      expect(res.status).toBe(404);
+      const buyer = await signUp("buyer", "خریدار نمونه", "buyer@example.com");
+      await upload(seller.agent, id, pngWith(1));
+
+      expect((await upload(other.agent, id, pngWith(2))).status).toBe(404);
+      expect(
+        (await other.agent.delete(`/api/v1/auctions/${id}/images/1`)).status,
+      ).toBe(404);
+      expect((await upload(buyer.agent, id, pngWith(2))).status).toBe(403);
+      expect((await upload(request.agent(app), id, pngWith(2))).status).toBe(
+        401,
+      );
+    });
+
+    it("deletes an image and renumbers the others", async () => {
+      const { seller, id } = await setup();
+      for (const marker of [1, 2, 3]) {
+        await upload(seller.agent, id, pngWith(marker));
+      }
+
+      expect(
+        (await seller.agent.delete(`/api/v1/auctions/${id}/images/2`)).status,
+      ).toBe(204);
+      const detail = await request(app).get(`/api/v1/auctions/${id}`);
+      expect(detail.body.auction.images).toHaveLength(2);
+
+      const moved = await request(app).get(`/api/v1/auctions/${id}/images/2`);
+      expect(Buffer.isBuffer(moved.body) && moved.body.equals(pngWith(3))).toBe(
+        true,
+      );
+      expect(
+        (await request(app).get(`/api/v1/auctions/${id}/images/3`)).status,
+      ).toBe(404);
+      expect(
+        (await seller.agent.delete(`/api/v1/auctions/${id}/images/3`)).status,
+      ).toBe(404);
+    });
+
+    it("clears the cover when the last image is deleted", async () => {
+      const { seller, id } = await setup();
+      await upload(seller.agent, id, pngWith(1));
+      await seller.agent.delete(`/api/v1/auctions/${id}/images/1`);
+      const detail = await request(app).get(`/api/v1/auctions/${id}`);
+      expect(detail.body.auction.image).toBeNull();
+      expect(detail.body.auction.images).toEqual([]);
+    });
+
+    it("hides the images of an unpublished auction from the public", async () => {
+      const seller = await signUp(
+        "seller",
+        "فروشنده نمونه",
+        "seller@example.com",
+      );
+      const admin = await signInAdmin();
+      const id = await seed(seller.id, {
+        title: "شمشیر تزئینی",
+        status: "pending_review",
+      });
+      await upload(seller.agent, id, pngWith(1));
+
+      expect(
+        (await request(app).get(`/api/v1/auctions/${id}/images/1`)).status,
+      ).toBe(404);
+      expect(
+        (await seller.agent.get(`/api/v1/auctions/${id}/images/1`)).status,
+      ).toBe(200);
+      expect((await admin.get(`/api/v1/auctions/${id}/images/1`)).status).toBe(
+        200,
+      );
     });
   });
 

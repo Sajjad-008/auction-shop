@@ -21,7 +21,7 @@ interface Feedback {
 const GENERIC_ERROR = "خطایی رخ داد. لطفاً دوباره تلاش کنید.";
 
 export default function BidForm({ auction, onPlaced }: Props) {
-  const { user, notify } = useAppContext();
+  const { user } = useAppContext();
   const { pathname } = useLocation();
 
   const [value, setValue] = useState("");
@@ -117,17 +117,10 @@ export default function BidForm({ auction, onPlaced }: Props) {
     setSubmitting(true);
 
     try {
-      const receipt = await placeBid(auction.id, amount, key);
+      await placeBid(auction.id, amount, key);
 
       setFeedback({ ok: true, message: "پیشنهاد شما ثبت شد." });
       setFineBlock(false);
-
-      notify({
-        type: "bid",
-        title: "پیشنهاد شما ثبت شد",
-        text: `پیشنهاد ${formatToman(receipt.bid.amount)} برای «${auction.title}» ثبت شد.`,
-        link: `/auction/${auction.id}`,
-      });
 
       setValue("");
       resetConfirmation();

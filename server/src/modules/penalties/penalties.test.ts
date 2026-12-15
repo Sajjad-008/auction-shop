@@ -19,6 +19,8 @@ import { createIdentityRepository } from "../identity/repository.js";
 import { createIdentityService } from "../identity/service.js";
 import { createRuleBasedModerator } from "../moderation/moderator.js";
 import { normalizeText } from "../moderation/normalize.js";
+import { createNotifier } from "../notifications/notifier.js";
+import { createNotificationsRepository } from "../notifications/repository.js";
 import { createSimulatedGateway } from "../settlements/gateway.js";
 import { createSettlementsRepository } from "../settlements/repository.js";
 import { createSettlementsService } from "../settlements/service.js";
@@ -68,8 +70,10 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
   const makeStack = () => {
     const settlementsRepo = createSettlementsRepository(db);
     const gateway = createSimulatedGateway(settlementsRepo);
+
     const settlements = createSettlementsService(settlementsRepo, {
       gateway,
+      notifier: createNotifier(createNotificationsRepository(db)),
       now: () => current,
       deadlineHours: 48,
       policy: {
@@ -80,6 +84,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         retentionHours: 72,
       },
     });
+
     const stackApp = createApp({
       config,
       logger: createLogger("silent"),
@@ -102,6 +107,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       authRateLimit: { windowMs: 60_000, limit: 1000 },
       bidRateLimit: { windowMs: 60_000, limit: 1000 },
     });
+
     return { app: stackApp, service: settlements };
   };
 
@@ -114,6 +120,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
     const res = await agent
       .post("/api/v1/auth/register")
       .send({ name, email, password: "password-123", role });
+
     return { agent, id: res.body.user.id as number };
   };
 
@@ -127,10 +134,13 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         role: "admin",
       })
       .execute();
+
     const agent = request.agent(app);
+
     await agent
       .post("/api/v1/auth/login")
       .send({ email: "admin@example.com", password: "password-123" });
+
     return agent;
   };
 
@@ -142,8 +152,12 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
     const description =
       "توضیحات نمونه برای این کالا که به اندازه‌ی کافی بلند است.";
     const bids = o.bids ?? [];
+
     let top: { userId: number; amount: number } | undefined;
-    for (const b of bids) if (!top || b.amount > top.amount) top = b;
+
+    for (const b of bids) {
+      if (!top || b.amount > top.amount) top = b;
+    }
 
     const values: Insertable<AuctionsTable> = {
       seller_id: sellerId,
@@ -162,6 +176,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       bid_count: bids.length,
       round: o.round ?? 1,
     };
+
     const row = await db
       .insertInto("auctions")
       .values(values)
@@ -179,6 +194,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         })
         .execute();
     }
+
     return row.id;
   };
 
@@ -196,9 +212,11 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
     const id = list.body.items[0].id as number;
     const started = await agent.post(`/api/v1/penalties/${id}/pay`);
     const ref = started.body.paymentRef as string;
+
     const result = await agent
       .post(`/api/v1/payments/${ref}/result`)
       .send({ outcome });
+
     return { id, ref, started, result };
   };
 
@@ -207,7 +225,9 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
 
   const payOrder = async (agent: Agent, id: number) => {
     await agent.put(`/api/v1/settlements/${id}/address`).send(address);
+
     const started = await agent.post(`/api/v1/settlements/${id}/pay`);
+
     await agent
       .post(`/api/v1/payments/${started.body.paymentRef}/result`)
       .send({ outcome: "success" });
@@ -222,12 +242,14 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
     );
     const ali = await signUp("buyer", "علی رضایی", "ali@example.com");
     const maryam = await signUp("buyer", "مریم احمدی", "maryam@example.com");
+
     const auctionId = await seed(seller.id, {
       bids: [
         { userId: maryam.id, amount: 1_500_000 },
         { userId: ali.id, amount: 2_000_000 },
       ],
     });
+
     return { seller, ali, maryam, auctionId };
   };
 
@@ -238,32 +260,39 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       "seller@example.com",
     );
     const ali = await signUp("buyer", "علی رضایی", "ali@example.com");
+
     for (const title of ["کالای اول", "کالای دوم", "کالای سوم"]) {
       await seed(seller.id, {
         title,
         bids: [{ userId: ali.id, amount: 2_000_000 }],
       });
     }
+
     current = hours(60);
     await service.sweep();
+
     return { seller, ali };
   };
 
   beforeAll(async () => {
     db = createDb(url!);
+
     const { error } = await createMigrator(db, migrations).migrateToLatest();
     if (error) throw error;
+
     const category = await db
       .selectFrom("categories")
       .select("id")
       .where("slug", "=", "electronics")
       .executeTakeFirstOrThrow();
+
     categoryId = category.id;
   });
 
   beforeEach(async () => {
     current = NOW;
     ({ app, service } = makeStack());
+
     await sql`truncate table penalties, payments, settlements, idempotency_keys, bids, auctions, sessions, users restart identity cascade`.execute(
       db,
     );
@@ -276,7 +305,9 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
   describe("a missed payment deadline", () => {
     it("fines the winner 10% of the winning amount and records it", async () => {
       const { ali } = await scenario();
+
       current = hours(60);
+
       expect(await service.sweep()).toMatchObject({
         created: 1,
         defaulted: 1,
@@ -284,6 +315,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       });
 
       const res = await ali.agent.get("/api/v1/me/penalties");
+
       expect(res.status).toBe(200);
       expect(res.body.items).toHaveLength(1);
       expect(res.body.items[0]).toMatchObject({
@@ -294,12 +326,34 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       });
     });
 
+    it("tells the winner about the fine and the seller about the missed payment", async () => {
+      const { seller, ali } = await scenario();
+
+      current = hours(60);
+      await service.sweep();
+
+      const rows = await db
+        .selectFrom("notifications")
+        .select(["user_id", "type", "link"])
+        .where("link", "in", ["/penalties", "/seller/auctions"])
+        .execute();
+
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { user_id: ali.id, type: "system", link: "/penalties" },
+          { user_id: seller.id, type: "system", link: "/seller/auctions" },
+        ]),
+      );
+    });
+
     it("voids the winner's bids, falls back to the next bid and re-opens for 24 hours", async () => {
       const { auctionId } = await scenario();
+
       current = hours(60);
       await service.sweep();
 
       const detail = await request(app).get(`/api/v1/auctions/${auctionId}`);
+
       expect(detail.status).toBe(200);
       expect(detail.body.auction).toMatchObject({
         status: "running",
@@ -316,19 +370,23 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         .select("status")
         .where("amount", "=", 2_000_000)
         .executeTakeFirstOrThrow();
+
       expect(voided.status).toBe("void");
     });
 
     it("bars the defaulter from the re-opened auction but lets others bid", async () => {
       const { ali, auctionId } = await scenario();
       const third = await signUp("buyer", "رضا کریمی", "reza@example.com");
+
       current = hours(60);
       await service.sweep();
 
       expect((await bid(third.agent, auctionId, 1_600_000)).status).toBe(201);
 
       await payFine(ali.agent);
+
       const barred = await bid(ali.agent, auctionId, 1_700_000);
+
       expect(barred.status).toBe(403);
       expect(barred.body.code).toBe("BIDDER_BARRED");
     });
@@ -339,10 +397,12 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         title: "کالای دیگر",
         endHours: 100,
       });
+
       current = hours(60);
       await service.sweep();
 
       const blocked = await bid(ali.agent, other, 1_000_000);
+
       expect(blocked.status).toBe(403);
       expect(blocked.body.code).toBe("FINE_UNPAID");
 
@@ -358,6 +418,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         .select(["amount", "rate_percent"])
         .orderBy("id")
         .execute();
+
       expect(rows.map((r) => r.rate_percent)).toEqual([10, 20, 20]);
       expect(rows.map((r) => r.amount)).toEqual([200_000, 400_000, 400_000]);
 
@@ -366,11 +427,13 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         .select("status")
         .where("id", "=", ali.id)
         .executeTakeFirstOrThrow();
+
       expect(user.status).toBe("suspended");
 
       const login = await request(app)
         .post("/api/v1/auth/login")
         .send({ email: "ali@example.com", password: "password-123" });
+
       expect(login.status).toBe(403);
       expect(login.body.code).toBe("ACCOUNT_SUSPENDED");
     });
@@ -382,27 +445,33 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         "seller@example.com",
       );
       const ali = await signUp("buyer", "علی رضایی", "ali@example.com");
+
       await seed(seller.id, {
         title: "کالای اول",
         bids: [{ userId: ali.id, amount: 2_000_000 }],
       });
+
       current = hours(60);
       await service.sweep();
 
       const admin = await signInAdmin();
+
       const first = await db
         .selectFrom("penalties")
         .select("id")
         .executeTakeFirstOrThrow();
+
       const waived = await admin
         .post(`/api/v1/admin/penalties/${first.id}/waive`)
         .send({ reason: "اشتباه سیستمی" });
+
       expect(waived.status).toBe(200);
 
       await seed(seller.id, {
         title: "کالای دوم",
         bids: [{ userId: ali.id, amount: 2_000_000 }],
       });
+
       await service.sweep();
 
       const rows = await db
@@ -410,6 +479,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         .select(["rate_percent", "status"])
         .orderBy("id")
         .execute();
+
       expect(rows).toEqual([
         { rate_percent: 10, status: "waived" },
         { rate_percent: 10, status: "unpaid" },
@@ -423,12 +493,14 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         "seller@example.com",
       );
       const ali = await signUp("buyer", "علی رضایی", "ali@example.com");
+
       const id = await seed(seller.id, {
         round: 3,
         bids: [{ userId: ali.id, amount: 2_000_000 }],
       });
 
       current = hours(60);
+
       expect(await service.sweep()).toMatchObject({
         defaulted: 1,
         reopened: 0,
@@ -439,17 +511,21 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         .select(["round", "end_at"])
         .where("id", "=", id)
         .executeTakeFirstOrThrow();
+
       expect(row.round).toBe(3);
       expect(row.end_at?.toISOString()).toBe(hours(-1).toISOString());
     });
 
     it("creates a new settlement for the next bidder when the re-opened round ends", async () => {
       const { maryam } = await scenario();
+
       current = hours(60);
       await service.sweep();
 
       current = hours(100);
+
       const res = await maryam.agent.get("/api/v1/me/settlements");
+
       expect(res.body.items).toHaveLength(1);
       expect(res.body.items[0]).toMatchObject({
         amount: 1_500_000,
@@ -460,8 +536,10 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
 
     it("processes every overdue settlement only once", async () => {
       await scenario();
+
       current = hours(60);
       await service.sweep();
+
       expect(await service.sweep()).toMatchObject({
         created: 0,
         defaulted: 0,
@@ -472,6 +550,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         .selectFrom("penalties")
         .select(sql<number>`count(*)`.as("n"))
         .executeTakeFirstOrThrow();
+
       expect(Number(count.n)).toBe(1);
     });
   });
@@ -479,16 +558,20 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
   describe("paying a fine", () => {
     it("starts a payment and marks the fine paid after a verified success", async () => {
       const { ali } = await scenario();
+
       current = hours(60);
       await service.sweep();
 
       const list = await ali.agent.get("/api/v1/me/penalties");
       const id = list.body.items[0].id as number;
       const started = await ali.agent.post(`/api/v1/penalties/${id}/pay`);
+
       expect(started.status).toBe(201);
+
       const ref = started.body.paymentRef as string;
 
       const info = await ali.agent.get(`/api/v1/payments/${ref}`);
+
       expect(info.body.payment).toMatchObject({
         kind: "penalty",
         amount: 200_000,
@@ -499,6 +582,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       const done = await ali.agent
         .post(`/api/v1/payments/${ref}/result`)
         .send({ outcome: "success" });
+
       expect(done.status).toBe(200);
       expect(done.body).toMatchObject({
         status: "succeeded",
@@ -511,16 +595,19 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         .select(["status", "paid_at"])
         .where("id", "=", id)
         .executeTakeFirstOrThrow();
+
       expect(row.status).toBe("paid");
       expect(row.paid_at?.toISOString()).toBe(hours(60).toISOString());
     });
 
     it("keeps the fine unpaid after a failed payment and allows a new attempt", async () => {
       const { ali } = await scenario();
+
       current = hours(60);
       await service.sweep();
 
       const failed = await payFine(ali.agent, "failure");
+
       expect(failed.result.body.status).toBe("failed");
       expect(
         (await ali.agent.get("/api/v1/me/penalties")).body.items[0].status,
@@ -533,27 +620,33 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
 
     it("refuses to pay a fine twice", async () => {
       const { ali } = await scenario();
+
       current = hours(60);
       await service.sweep();
+
       const { id } = await payFine(ali.agent);
 
       const again = await ali.agent.post(`/api/v1/penalties/${id}/pay`);
+
       expect(again.status).toBe(409);
       expect(again.body.code).toBe("ALREADY_PAID");
     });
 
     it("does not let anyone else pay or read the payment", async () => {
       const { ali, maryam } = await scenario();
+
       current = hours(60);
       await service.sweep();
 
       const id = (await ali.agent.get("/api/v1/me/penalties")).body.items[0]
         .id as number;
+
       expect(
         (await maryam.agent.post(`/api/v1/penalties/${id}/pay`)).status,
       ).toBe(404);
 
       const started = await ali.agent.post(`/api/v1/penalties/${id}/pay`);
+
       expect(
         (await maryam.agent.get(`/api/v1/payments/${started.body.paymentRef}`))
           .status,
@@ -562,6 +655,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
 
     it("is for buyers only", async () => {
       const { seller } = await scenario();
+
       expect((await seller.agent.get("/api/v1/me/penalties")).status).toBe(403);
       expect((await request(app).get("/api/v1/me/penalties")).status).toBe(401);
     });
@@ -570,11 +664,14 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
   describe("administration", () => {
     it("lists fines for administrators only", async () => {
       const { ali } = await scenario();
+
       current = hours(60);
       await service.sweep();
+
       const admin = await signInAdmin();
 
       const res = await admin.get("/api/v1/admin/penalties");
+
       expect(res.status).toBe(200);
       expect(res.body.items[0]).toMatchObject({
         userName: "علی رضایی",
@@ -593,8 +690,10 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         title: "کالای دیگر",
         endHours: 100,
       });
+
       current = hours(60);
       await service.sweep();
+
       const admin = await signInAdmin();
       const id = (await ali.agent.get("/api/v1/me/penalties")).body.items[0]
         .id as number;
@@ -602,18 +701,22 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       const waived = await admin
         .post(`/api/v1/admin/penalties/${id}/waive`)
         .send({ reason: "اختلال در درگاه" });
+
       expect(waived.status).toBe(200);
       expect(waived.body.penalty).toMatchObject({
         status: "waived",
         waiveReason: "اختلال در درگاه",
       });
+
       expect((await bid(ali.agent, other, 1_000_000)).status).toBe(201);
     });
 
     it("requires a reason to waive", async () => {
       const { ali } = await scenario();
+
       current = hours(60);
       await service.sweep();
+
       const admin = await signInAdmin();
       const id = (await ali.agent.get("/api/v1/me/penalties")).body.items[0]
         .id as number;
@@ -621,20 +724,24 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       const res = await admin
         .post(`/api/v1/admin/penalties/${id}/waive`)
         .send({});
+
       expect(res.status).toBe(422);
       expect(res.body.fields).toHaveProperty("reason");
     });
 
     it("cannot waive a fine that was already paid", async () => {
       const { ali } = await scenario();
+
       current = hours(60);
       await service.sweep();
+
       const { id } = await payFine(ali.agent);
       const admin = await signInAdmin();
 
       const res = await admin
         .post(`/api/v1/admin/penalties/${id}/waive`)
         .send({ reason: "دلیل کافی" });
+
       expect(res.status).toBe(409);
       expect(res.body.code).toBe("INVALID_STATE");
     });
@@ -644,6 +751,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       const admin = await signInAdmin();
 
       const list = await admin.get("/api/v1/admin/users/suspended");
+
       expect(list.status).toBe(200);
       expect(list.body.items.map((u: { email: string }) => u.email)).toEqual([
         "ali@example.com",
@@ -651,14 +759,16 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
 
       expect(
         (await ali.agent.get("/api/v1/admin/users/suspended")).status,
-      ).toBe(401 | 403 ? 403 : 403);
+      ).toBe(403);
 
       const done = await admin.post(`/api/v1/admin/users/${ali.id}/reactivate`);
+
       expect(done.status).toBe(200);
 
       const login = await request(app)
         .post("/api/v1/auth/login")
         .send({ email: "ali@example.com", password: "password-123" });
+
       expect(login.status).toBe(200);
 
       expect(
@@ -670,19 +780,23 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
   describe("retention", () => {
     it("hides a paid auction from the public after the retention period", async () => {
       const { seller, ali, auctionId } = await scenario();
+
       await payOrder(ali.agent, await settlementIdOf(ali.agent));
+
       expect(
         (await request(app).get(`/api/v1/auctions/${auctionId}`)).status,
       ).toBe(200);
 
       current = hours(71);
       expect((await service.sweep()).hidden).toBe(0);
+
       current = hours(73);
       expect((await service.sweep()).hidden).toBe(1);
 
       expect(
         (await request(app).get(`/api/v1/auctions/${auctionId}`)).status,
       ).toBe(404);
+
       expect((await request(app).get("/api/v1/auctions")).body.items).toEqual(
         [],
       );
@@ -690,24 +804,30 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       expect(
         (await ali.agent.get(`/api/v1/auctions/${auctionId}`)).status,
       ).toBe(200);
+
       const mine = await seller.agent.get("/api/v1/seller/auctions");
+
       expect(mine.body.items[0].archived).toBe(true);
     });
 
     it("purges the address a while after shipping", async () => {
       const { seller, ali } = await scenario();
       const id = await settlementIdOf(ali.agent);
+
       await payOrder(ali.agent, id);
+
       expect(
         (await seller.agent.post(`/api/v1/settlements/${id}/ship`)).status,
       ).toBe(200);
 
       current = hours(71);
       expect((await service.sweep()).purged).toBe(0);
+
       current = hours(73);
       expect((await service.sweep()).purged).toBe(1);
 
       const view = await ali.agent.get(`/api/v1/settlements/${id}`);
+
       expect(view.body.settlement).toMatchObject({
         hasAddress: false,
         addressPurged: true,
@@ -719,6 +839,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
         .select(["recipient_name", "phone", "postal_code", "address"])
         .where("id", "=", id)
         .executeTakeFirstOrThrow();
+
       expect(row).toEqual({
         recipient_name: null,
         phone: null,
@@ -730,20 +851,30 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
     it("keeps the address of a paid order that was not shipped yet", async () => {
       const { seller, ali } = await scenario();
       const id = await settlementIdOf(ali.agent);
+
       await payOrder(ali.agent, id);
 
       current = hours(200);
+
       expect((await service.sweep()).purged).toBe(0);
+
       const view = await seller.agent.get(`/api/v1/settlements/${id}`);
+
       expect(view.body.settlement.address).toMatchObject(address);
     });
 
     it("does nothing the second time", async () => {
       const { ali } = await scenario();
+
       await payOrder(ali.agent, await settlementIdOf(ali.agent));
+
       current = hours(73);
       await service.sweep();
-      expect(await service.sweep()).toMatchObject({ hidden: 0, purged: 0 });
+
+      expect(await service.sweep()).toMatchObject({
+        hidden: 0,
+        purged: 0,
+      });
     });
   });
 });

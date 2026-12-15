@@ -81,8 +81,14 @@ export const createAuction = async (input: NewAuctionInput) =>
 export const deleteAuction = (id: number) =>
   apiFetch<void>(`/auctions/${id}`, { method: "DELETE" });
 
-export const uploadAuctionImage = (id: number, image: Blob) =>
-  apiFetch<void>(`/auctions/${id}/image`, { method: "PUT", rawBody: image });
+export const addAuctionImage = (id: number, image: Blob) =>
+  apiFetch<{ position: number }>(`/auctions/${id}/images`, {
+    method: "POST",
+    rawBody: image,
+  });
+
+export const deleteAuctionImage = (id: number, position: number) =>
+  apiFetch<void>(`/auctions/${id}/images/${position}`, { method: "DELETE" });
 
 export const listMyAuctions = async (signal?: AbortSignal) =>
   (await apiFetch<{ items: SellerAuction[] }>("/seller/auctions", { signal }))
