@@ -13,6 +13,7 @@ import Notifications from "./pages/Notifications";
 import SearchResults from "./pages/SearchResults";
 import Support from "./pages/Support";
 import NewTicket from "./pages/NewTicket";
+import SupportDesk from "./pages/SupportDesk";
 import TicketChat from "./pages/TicketChat";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -37,9 +38,6 @@ import useTheme from "./hooks/useTheme";
 import useApi from "./hooks/useApi";
 
 import { initialNotifications } from "./data/notifications";
-import { autoReplies } from "./data/ticketCategories";
-
-import { faNum } from "./utils/ticket";
 
 import {
   fetchMe,
@@ -52,16 +50,9 @@ import { listCategories } from "./api/categories";
 
 import type { RegisterInput } from "./api/auth";
 
-import type {
-  AppNotification,
-  NewTicketInput,
-  NotificationsApi,
-  Ticket,
-  TicketCategoryKey,
-  TicketsApi,
-  TicketStatus,
-  User,
-} from "./types";
+import type { AppNotification, NotificationsApi, User } from "./types";
+
+import { Loading } from "./components/ui/StatusBlocks";
 
 type NewNotification = Pick<AppNotification, "type" | "title" | "text"> & {
   link?: string | null;
@@ -84,8 +75,6 @@ const save = (key: string, value: unknown): void => {
   }
 };
 
-const msgId = () => `m${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
-
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -98,10 +87,6 @@ export default function App() {
     load<AppNotification[]>("notifications", initialNotifications),
   );
 
-  const [ticketItems, setTicketItems] = useState<Ticket[]>(() =>
-    load<Ticket[]>("tickets", []),
-  );
-
   const [dark, toggleTheme] = useTheme();
 
   // دریافت دسته‌بندی‌ها از API
@@ -109,7 +94,6 @@ export default function App() {
 
   useEffect(() => save("favorites", favorites), [favorites]);
   useEffect(() => save("notifications", items), [items]);
-  useEffect(() => save("tickets", ticketItems), [ticketItems]);
 
   // دریافت وضعیت نشست کاربر از سرور
   useEffect(() => {
@@ -162,112 +146,6 @@ export default function App() {
     remove: (id) => setItems((prev) => prev.filter((x) => x.id !== id)),
   };
 
-  const scheduleReply = (
-    number: number,
-    category: TicketCategoryKey | null,
-  ) => {
-    setTimeout(() => {
-      const now = new Date().toISOString();
-      const first = category !== null;
-
-      const text = category
-        ? autoReplies[category]
-        : "پیام شما دریافت شد و در حال بررسی است.";
-
-      setTicketItems((prev) =>
-        prev.map(
-          (t): Ticket =>
-            t.number === number && t.status !== "closed"
-              ? {
-                  ...t,
-                  status: first ? "answered" : t.status,
-                  updatedAt: now,
-                  messages: [
-                    ...t.messages,
-                    {
-                      id: msgId(),
-                      from: "support",
-                      auto: true,
-                      text,
-                      images: [],
-                      at: now,
-                    },
-                  ],
-                }
-              : t,
-        ),
-      );
-
-      addNotification({
-        type: "support",
-        title: "پاسخ پشتیبانی",
-        text: `برای تیکت #${faNum(number)} پیام جدیدی دارید.`,
-        link: `/support/${number}`,
-      });
-    }, 1500);
-  };
-
-  const tickets: TicketsApi = {
-    items: ticketItems,
-
-    create: ({ category, title, message, images }: NewTicketInput) => {
-      const number =
-        ticketItems.reduce((m, t) => Math.max(m, t.number), 1000) + 1;
-
-      const now = new Date().toISOString();
-
-      const ticket: Ticket = {
-        number,
-        userEmail: user?.email ?? "",
-        category,
-        title,
-        status: "open",
-        createdAt: now,
-        updatedAt: now,
-        messages: [
-          { id: msgId(), from: "user", text: message, images, at: now },
-        ],
-      };
-
-      setTicketItems((prev) => [ticket, ...prev]);
-      scheduleReply(number, category);
-
-      return number;
-    },
-
-    addMessage: (number, { text, images }) => {
-      const now = new Date().toISOString();
-
-      setTicketItems((prev) =>
-        prev.map(
-          (t): Ticket =>
-            t.number === number
-              ? {
-                  ...t,
-                  status: "open",
-                  updatedAt: now,
-                  messages: [
-                    ...t.messages,
-                    { id: msgId(), from: "user", text, images, at: now },
-                  ],
-                }
-              : t,
-        ),
-      );
-
-      scheduleReply(number, null);
-    },
-
-    setStatus: (number: number, status: TicketStatus) =>
-      setTicketItems((prev) =>
-        prev.map((t) =>
-          t.number === number
-            ? { ...t, status, updatedAt: new Date().toISOString() }
-            : t,
-        ),
-      ),
-  };
-
   // ورود به حساب کاربری از طریق API
   const login = async (email: string, password: string): Promise<void> => {
     const u = await loginRequest(email, password);
@@ -316,14 +194,7 @@ export default function App() {
 
   // تا زمان مشخص شدن وضعیت ورود، صفحه نمایش داده نمی‌شود
   if (!authReady) {
-    return (
-      <div
-        role="status"
-        className="flex min-h-screen items-center justify-center text-muted"
-      >
-        در حال بارگذاری...
-      </div>
-    );
+    return <Loading />;
   }
 
   return (
@@ -347,7 +218,6 @@ export default function App() {
             favorites={favorites}
             toggleFavorite={toggleFavorite}
             notifications={notifications}
-            tickets={tickets}
             onLogout={logout}
             notify={addNotification}
             categories={categoriesApi.data ?? []}
@@ -384,11 +254,41 @@ export default function App() {
 
         <Route path="/search" element={<SearchResults />} />
 
-        <Route path="/support" element={<Support />} />
+        <Route
+          path="/support"
+          element={
+            <RoleGuard role={["buyer", "seller"]}>
+              <Support />
+            </RoleGuard>
+          }
+        />
 
-        <Route path="/support/new" element={<NewTicket />} />
+        <Route
+          path="/support/new"
+          element={
+            <RoleGuard role={["buyer", "seller"]}>
+              <NewTicket />
+            </RoleGuard>
+          }
+        />
 
-        <Route path="/support/:number" element={<TicketChat />} />
+        <Route
+          path="/support/:id"
+          element={
+            <RoleGuard role={["buyer", "seller", "support"]}>
+              <TicketChat />
+            </RoleGuard>
+          }
+        />
+
+        <Route
+          path="/desk"
+          element={
+            <RoleGuard role="support">
+              <SupportDesk />
+            </RoleGuard>
+          }
+        />
 
         <Route path="/auction/:id" element={<AuctionDetail />} />
 

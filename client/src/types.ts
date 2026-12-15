@@ -1,4 +1,4 @@
-export type Role = "buyer" | "seller" | "admin";
+export type Role = "buyer" | "seller" | "admin" | "support";
 
 export interface User {
   name: string;
@@ -106,23 +106,26 @@ export interface NotificationsApi {
 export type TicketStatus = "open" | "answered" | "closed";
 export type TicketCategoryKey = "technical" | "auction" | "account" | "other";
 
+export interface TicketSummary {
+  id: number;
+  category: TicketCategoryKey;
+  title: string;
+  status: TicketStatus;
+  updatedAt: string;
+  userName?: string;
+}
+
 export interface TicketMessage {
-  id: string;
-  from: "user" | "support";
-  auto?: boolean;
+  id: number;
+  fromSupport: boolean;
+  authorName: string;
   text: string;
   images: string[];
   at: string;
 }
 
-export interface Ticket {
-  number: number;
-  userEmail: string;
-  category: TicketCategoryKey;
-  title: string;
-  status: TicketStatus;
+export interface TicketDetail extends TicketSummary {
   createdAt: string;
-  updatedAt: string;
   messages: TicketMessage[];
 }
 
@@ -130,17 +133,7 @@ export interface NewTicketInput {
   category: TicketCategoryKey;
   title: string;
   message: string;
-  images: string[];
-}
-
-export interface TicketsApi {
-  items: Ticket[];
-  create: (input: NewTicketInput) => number;
-  addMessage: (
-    number: number,
-    message: { text: string; images: string[] },
-  ) => void;
-  setStatus: (number: number, status: TicketStatus) => void;
+  images?: string[];
 }
 
 export interface AppContext {
@@ -148,7 +141,6 @@ export interface AppContext {
   favorites: number[];
   toggleFavorite: (id: number) => void;
   notifications: NotificationsApi;
-  tickets: TicketsApi;
   notify: (notification: NewNotification) => void;
 }
 

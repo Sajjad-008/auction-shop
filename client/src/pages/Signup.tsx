@@ -55,9 +55,11 @@ export default function Signup({
 }: Props) {
   const state = useLocation().state as { from?: string; role?: Role } | null;
   const from = state?.from;
+
   const [role, setRole] = useState<SignupRole>(
     state?.role === "seller" ? "seller" : "buyer",
   );
+
   const [values, setValues] = useState({
     name: "",
     email: "",
@@ -65,6 +67,7 @@ export default function Signup({
     confirm: "",
     terms: false,
   });
+
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -80,6 +83,7 @@ export default function Signup({
     confirm: validateConfirm(values.password, values.confirm),
     terms: values.terms ? "" : "پذیرش قوانین الزامی است.",
   };
+
   const show = (k: keyof typeof errors) =>
     (touched[k] || submitted) && errors[k]
       ? errors[k]
@@ -87,14 +91,22 @@ export default function Signup({
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
-    setValues((v) => ({ ...v, [name]: type === "checkbox" ? checked : value }));
+
+    setValues((v) => ({
+      ...v,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+
     setServerFields((f) => {
       if (!(name in f)) return f;
+
       const { [name]: _removed, ...rest } = f;
       return rest;
     });
+
     setFormError("");
   };
+
   const handleBlur = (e: FocusEvent<HTMLInputElement>) =>
     setTouched((t) => ({ ...t, [e.target.name]: true }));
 
@@ -102,9 +114,11 @@ export default function Signup({
     e.preventDefault();
     setSubmitted(true);
     setFormError("");
+
     if (submitting || Object.values(errors).some(Boolean)) return;
 
     setSubmitting(true);
+
     try {
       await onRegister({
         name: values.name.trim(),
@@ -150,6 +164,7 @@ export default function Signup({
           <span id="role-label" className="block text-sm font-medium">
             نوع حساب
           </span>
+
           <div
             role="radiogroup"
             aria-labelledby="role-label"
@@ -157,6 +172,7 @@ export default function Signup({
           >
             {roleOptions.map((r) => {
               const on = role === r.key;
+
               return (
                 <button
                   key={r.key}
@@ -176,6 +192,7 @@ export default function Signup({
                     <r.icon size={18} />
                     {r.title}
                   </span>
+
                   <span className="block text-xs text-muted">{r.text}</span>
                 </button>
               );
@@ -193,6 +210,7 @@ export default function Signup({
           onBlur={handleBlur}
           error={show("name")}
         />
+
         <FormField
           label="ایمیل"
           name="email"
@@ -205,6 +223,7 @@ export default function Signup({
           onBlur={handleBlur}
           error={show("email")}
         />
+
         <FormField
           label="رمز عبور"
           name="password"
@@ -216,6 +235,7 @@ export default function Signup({
           onBlur={handleBlur}
           error={show("password")}
         />
+
         <FormField
           label="تکرار رمز عبور"
           name="confirm"
@@ -240,6 +260,7 @@ export default function Signup({
             />
             قوانین و شرایط استفاده را می‌پذیرم
           </label>
+
           {show("terms") && (
             <p role="alert" className="text-sm font-medium text-danger">
               {errors.terms}
@@ -259,6 +280,7 @@ export default function Signup({
         <button
           type="submit"
           disabled={submitting}
+          aria-busy={submitting}
           className="w-full rounded-xl bg-btn py-3 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? "در حال ساخت حساب..." : "ایجاد حساب"}

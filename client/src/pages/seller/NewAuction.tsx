@@ -7,6 +7,7 @@ import { ApiError } from "../../api/client";
 
 import AuctionCard from "../../components/auction/AuctionCard";
 import CategoryPicker from "../../components/seller/CategoryPicker";
+import ImageUpload from "../../components/ui/ImageUpload";
 
 import useAppContext from "../../hooks/useAppContext";
 import { useCategories } from "../../hooks/useCategories";
@@ -79,7 +80,6 @@ export default function NewAuction() {
   const { notify } = useAppContext();
   const navigate = useNavigate();
 
-  // دریافت دسته‌بندی‌ها از API
   const { categories, reload: reloadCategories } = useCategories();
 
   const [mountedAt] = useState(() => Date.now());
@@ -95,6 +95,7 @@ export default function NewAuction() {
 
   const [image, setImage] = useState<string | null>(null);
   const [imageError, setImageError] = useState("");
+  const [imageBusy, setImageBusy] = useState(false);
 
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -135,21 +136,17 @@ export default function NewAuction() {
     (name: "startPrice" | "bidStep") => (e: ChangeEvent<HTMLInputElement>) =>
       setField(name, toEnglishDigits(e.target.value).slice(0, 12));
 
-  const handleImage = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-
-    e.target.value = "";
-
-    if (!file) return;
-
+  const handleImageFile = async (file: File) => {
     setImageError("");
+    setImageBusy(true);
 
     try {
       setImage(await resizeImageFile(file));
     } catch (error) {
       setImage(null);
-
       setImageError(error instanceof Error ? error.message : GENERIC_ERROR);
+    } finally {
+      setImageBusy(false);
     }
   };
 
@@ -159,7 +156,7 @@ export default function NewAuction() {
     setSubmitted(true);
     setFormError("");
 
-    if (submitting || Object.keys(errors).length > 0) return;
+    if (submitting || imageBusy || Object.keys(errors).length > 0) return;
 
     setSubmitting(true);
 
@@ -173,7 +170,6 @@ export default function NewAuction() {
         durationMinutes: values.duration,
       });
 
-      // به‌روزرسانی دسته‌بندی‌ها پس از ثبت مزایده
       reloadCategories();
 
       let imageFailed = false;
@@ -374,35 +370,14 @@ export default function NewAuction() {
           </p>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="image" className="block text-sm font-medium">
-            تصویر کالا (اختیاری)
-          </label>
-
-          <input
-            id="image"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={handleImage}
-            className="block w-full text-sm"
-          />
-
-          {imageError && (
-            <p role="alert" className="text-sm font-medium text-danger">
-              {imageError}
-            </p>
-          )}
-
-          {image && (
-            <button
-              type="button"
-              onClick={() => setImage(null)}
-              className="text-sm font-medium text-primary hover:underline"
-            >
-              حذف تصویر
-            </button>
-          )}
-        </div>
+        <ImageUpload
+          id="image"
+          value={image}
+          onFile={(file) => void handleImageFile(file)}
+          onRemove={() => setImage(null)}
+          busy={imageBusy}
+          error={imageError}
+        />
 
         {formError && (
           <p
@@ -415,10 +390,15 @@ export default function NewAuction() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || imageBusy}
+          aria-busy={submitting || imageBusy}
           className="w-full rounded-xl bg-btn py-3 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {submitting ? "در حال ثبت..." : "ثبت مزایده"}
+          {imageBusy
+            ? "در حال آماده‌سازی تصویر..."
+            : submitting
+              ? "در حال ثبت..."
+              : "ثبت مزایده"}
         </button>
       </form>
 

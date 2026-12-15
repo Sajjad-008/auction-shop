@@ -48,6 +48,7 @@ export default function Layout({
   else if (pathname === "/favorites") title = "علاقه‌مندی‌ها";
   else if (pathname === "/notifications") title = "اعلان‌ها";
   else if (pathname === "/search") title = "نتایج جستجو";
+  else if (pathname === "/desk") title = "صندوق پشتیبانی";
   else if (pathname === "/support") title = "پشتیبانی";
   else if (pathname === "/support/new") title = "تیکت جدید";
   else if (pathname.startsWith("/support/")) title = "گفتگوی تیکت";

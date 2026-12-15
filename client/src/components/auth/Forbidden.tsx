@@ -6,7 +6,7 @@ import { panelPath, roleLabels } from "../../utils/paths";
 import type { Role } from "../../types";
 
 interface Props {
-  requiredRole: Role;
+  requiredRole: Role | Role[];
   currentRole: Role;
 }
 
@@ -19,6 +19,10 @@ export default function Forbidden({ requiredRole, currentRole }: Props) {
   const navigate = useNavigate();
   const root = useRef<HTMLDivElement>(null);
   const canGoBack = window.history.length > 1;
+  const requiredLabel = ([] as Role[])
+    .concat(requiredRole)
+    .map((role) => roleLabels[role])
+    .join(" یا ");
 
   useEffect(() => {
     const previous = document.title;
@@ -71,8 +75,8 @@ export default function Forbidden({ requiredRole, currentRole }: Props) {
           دسترسی به این بخش مجاز نیست
         </h1>
         <p className="leading-8 text-muted">
-          این بخش مخصوص حساب {roleLabels[requiredRole]} است و حساب کاربری فعلی
-          شما ({roleLabels[currentRole]}) به آن دسترسی ندارد.
+          این بخش مخصوص حساب {requiredLabel} است و حساب کاربری فعلی شما (
+          {roleLabels[currentRole]}) به آن دسترسی ندارد.
         </p>
         <p className="text-sm text-muted">
           اگر فکر می‌کنید این پیام اشتباه است، موضوع را از طریق بخش پشتیبانی

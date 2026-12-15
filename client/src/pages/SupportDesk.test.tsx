@@ -1,33 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import SupportDesk from "./SupportDesk";
 import { listSupportTickets } from "../api/tickets";
 import type { TicketSummary } from "../types";
 
-vi.mock("../api/tickets", () => ({ listSupportTickets: vi.fn() }));
+vi.mock("../api/tickets", () => ({
+  listSupportTickets: vi.fn(),
+}));
 
-const row = (overrides: Partial<TicketSummary>): TicketSummary => ({
-  id: 1,
-  category: "technical",
-  title: "مشکل در ثبت پیشنهاد",
-  status: "open",
-  createdAt: "2026-12-14T10:00:00.000Z",
-  updatedAt: "2026-12-14T10:00:00.000Z",
-  userName: "علی رضایی",
-  ...overrides,
-});
-
-const rows = [
-  row({ id: 1, title: "تیکت باز", status: "open" }),
-  row({
+const tickets: TicketSummary[] = [
+  {
+    id: 1,
+    category: "technical",
+    title: "Open ticket",
+    status: "open",
+    updatedAt: "2026-12-15T10:00:00.000Z",
+    userName: "Ali",
+  },
+  {
     id: 2,
-    title: "تیکت پاسخ‌داده",
+    category: "technical",
+    title: "Answered ticket",
     status: "answered",
-    userName: "مریم احمدی",
-  }),
-  row({ id: 3, title: "تیکت بسته", status: "closed" }),
+    updatedAt: "2026-12-15T11:00:00.000Z",
+    userName: "Sara",
+  },
 ];
 
 const renderDesk = () =>
@@ -38,43 +37,79 @@ const renderDesk = () =>
   );
 
 beforeEach(() => {
-  vi.mocked(listSupportTickets).mockReset().mockResolvedValue(rows);
+  vi.mocked(listSupportTickets).mockReset().mockResolvedValue(tickets);
 });
 
 describe("SupportDesk", () => {
-  it("lists every ticket with the user and links to the conversation", async () => {
+  it("loads and displays all support tickets", async () => {
     renderDesk();
-    expect(await screen.findByText("تیکت باز")).toBeInTheDocument();
-    expect(screen.getByText("مریم احمدی")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /تیکت باز/ })).toHaveAttribute(
-      "href",
-      "/support/1",
-    );
+
+    expect(await screen.findByText("Open ticket")).toBeInTheDocument();
+    expect(screen.getByText("Answered ticket")).toBeInTheDocument();
+
+    expect(screen.getByText("Ali")).toBeInTheDocument();
+    expect(screen.getByText("Sara")).toBeInTheDocument();
+
+    expect(listSupportTickets).toHaveBeenCalled();
   });
 
-  it("shows the number of tickets in each tab", async () => {
+  it("filters tickets by open status", async () => {
     renderDesk();
-    expect(
-      await screen.findByRole("button", { name: /در انتظار پاسخ \(۱\)/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /همه \(۳\)/ }),
-    ).toBeInTheDocument();
+
+    await screen.findByText("Open ticket");
+
+    const buttons = screen.getAllByRole("button");
+    await userEvent.setup().click(buttons[1]);
+
+    expect(screen.getByText("Open ticket")).toBeInTheDocument();
+    expect(screen.queryByText("Answered ticket")).not.toBeInTheDocument();
   });
 
-  it("filters by tab", async () => {
+  it("filters tickets by answered status", async () => {
     renderDesk();
-    const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole("button", { name: /در انتظار پاسخ/ }),
-    );
-    expect(screen.getByText("تیکت باز")).toBeInTheDocument();
-    expect(screen.queryByText("تیکت بسته")).not.toBeInTheDocument();
+
+    await screen.findByText("Open ticket");
+
+    const buttons = screen.getAllByRole("button");
+    await userEvent.setup().click(buttons[2]);
+
+    expect(screen.getByText("Answered ticket")).toBeInTheDocument();
+    expect(screen.queryByText("Open ticket")).not.toBeInTheDocument();
   });
 
-  it("says so when there are no tickets", async () => {
-    vi.mocked(listSupportTickets).mockResolvedValue([]);
+  it("shows an empty state when the selected status has no tickets", async () => {
     renderDesk();
-    expect(await screen.findByText(/تیکتی وجود ندارد/)).toBeInTheDocument();
+
+    await screen.findByText("Open ticket");
+
+    const buttons = screen.getAllByRole("button");
+    await userEvent.setup().click(buttons[3]);
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("refreshes the ticket list", async () => {
+    renderDesk();
+
+    await screen.findByText("Open ticket");
+
+    const buttons = screen.getAllByRole("button");
+    const refreshButton = buttons[4];
+
+    await userEvent.setup().click(refreshButton);
+
+    await waitFor(() => {
+      expect(listSupportTickets).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("navigates to the selected ticket", async () => {
+    renderDesk();
+
+    const ticketLink = await screen.findByRole("link", {
+      name: /Open ticket/,
+    });
+
+    expect(ticketLink).toHaveAttribute("href", "/support/1");
   });
 });

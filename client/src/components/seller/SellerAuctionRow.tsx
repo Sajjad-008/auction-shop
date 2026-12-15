@@ -9,6 +9,7 @@ import type { SellerAuction } from "../../types";
 interface Props {
   auction: SellerAuction;
   onDelete?: (id: number) => void;
+  deleting?: boolean;
 }
 
 const reviewBadge = {
@@ -22,7 +23,11 @@ const reviewBadge = {
   },
 } as const;
 
-export default function SellerAuctionRow({ auction, onDelete }: Props) {
+export default function SellerAuctionRow({
+  auction,
+  onDelete,
+  deleting = false,
+}: Props) {
   const [confirming, setConfirming] = useState(false);
 
   const hasBids = auction.bidCount > 0;
@@ -85,9 +90,11 @@ export default function SellerAuctionRow({ auction, onDelete }: Props) {
 
                 <button
                   onClick={() => onDelete(auction.id)}
-                  className="rounded-lg bg-danger-soft px-3 py-1.5 font-bold text-danger transition-colors hover:bg-hover"
+                  disabled={deleting}
+                  aria-busy={deleting}
+                  className="rounded-lg bg-danger-soft px-3 py-1.5 font-bold text-danger transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  بله
+                  {deleting ? "در حال حذف..." : "بله"}
                 </button>
 
                 <button

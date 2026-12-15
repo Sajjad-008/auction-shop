@@ -87,6 +87,115 @@ body {
 *::-webkit-scrollbar {
   display: none;
 }
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select,
+  input[type="checkbox"],
+  input[type="radio"],
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  button:not(:disabled):hover {
+    background-color: color-mix(in srgb, currentColor 7%, transparent);
+  }
+
+  button[aria-busy="true"] {
+    cursor: progress;
+  }
+}
+
+button[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.5em;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 9999px;
+  vertical-align: -0.15em;
+  animation: ui-spin 0.7s linear infinite;
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.showcase-viewport {
+  container-type: inline-size;
+  overflow: hidden;
+  --cols: 1;
+}
+@media (min-width: 640px) {
+  .showcase-viewport {
+    --cols: 2;
+  }
+}
+@media (min-width: 1024px) {
+  .showcase-viewport {
+    --cols: 3;
+  }
+}
+
+.showcase-track,
+.showcase-static {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.showcase-static {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.showcase-track {
+  width: max-content;
+  animation: showcase-slide 30s linear infinite;
+}
+.showcase-track:hover,
+.showcase-track:focus-within {
+  animation-play-state: paused;
+}
+.showcase-item {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(100cqw / var(--cols));
+  padding-inline: 0.5rem;
+}
+
+@keyframes showcase-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showcase-viewport {
+    overflow-x: auto;
+  }
+  .showcase-track {
+    animation: none;
+  }
+  .showcase-clone {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;

@@ -8,12 +8,16 @@ import { pickShowcase } from "../../utils/showcase";
 import type { Auction } from "../../types";
 
 const legendOrder: AuctionState[] = ["running", "ending-soon", "ended"];
+const COLUMNS = 3;
+const SECONDS_PER_CARD = 5;
 
 export default function LandingShowcase({ auctions }: { auctions: Auction[] }) {
   const now = Date.now();
   const picked = pickShowcase(auctions, now);
 
   if (picked.length === 0) return null;
+
+  const slides = picked.length > COLUMNS;
 
   return (
     <section
@@ -50,14 +54,35 @@ export default function LandingShowcase({ auctions }: { auctions: Auction[] }) {
         ))}
       </ul>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {picked.map((a) => (
-          <ShowcaseCard
-            key={a.id}
-            auction={a}
-            state={getAuctionState(a, now)}
-          />
-        ))}
+      <div className="showcase-viewport" dir="rtl">
+        <ul
+          className={slides ? "showcase-track" : "showcase-static"}
+          style={
+            slides
+              ? { animationDuration: `${picked.length * SECONDS_PER_CARD}s` }
+              : undefined
+          }
+        >
+          {picked.map((a) => (
+            <li key={a.id} className="showcase-item">
+              <ShowcaseCard auction={a} state={getAuctionState(a, now)} />
+            </li>
+          ))}
+          {slides &&
+            picked.map((a) => (
+              <li
+                key={`clone-${a.id}`}
+                className="showcase-item showcase-clone"
+                aria-hidden="true"
+              >
+                <ShowcaseCard
+                  decorative
+                  auction={a}
+                  state={getAuctionState(a, now)}
+                />
+              </li>
+            ))}
+        </ul>
       </div>
 
       <div className="mt-6 text-center">

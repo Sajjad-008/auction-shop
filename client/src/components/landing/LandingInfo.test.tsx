@@ -7,6 +7,7 @@ import LandingRules from "./LandingRules";
 describe("LandingProcess", () => {
   it("explains the six steps from the first bid to the confirmation of receipt", () => {
     render(<LandingProcess />);
+
     expect(screen.getByRole("heading", { level: 2 })).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(6);
     expect(screen.getByText(/۴۸ ساعت/)).toBeInTheDocument();
@@ -14,6 +15,7 @@ describe("LandingProcess", () => {
 
   it("keeps the anchor used by the navigation bar", () => {
     const { container } = render(<LandingProcess />);
+
     expect(container.querySelector("#how")).not.toBeNull();
   });
 });
@@ -25,11 +27,15 @@ describe("LandingRules", () => {
         <LandingRules />
       </MemoryRouter>,
     );
+
     expect(screen.getByText(/جریمه‌ی عدم پرداخت/)).toBeInTheDocument();
     expect(screen.getByText(/۱۰٪/)).toBeInTheDocument();
     expect(screen.getByText(/بررسی محتوا/)).toBeInTheDocument();
     expect(screen.getByText(/باز شدن دوباره/)).toBeInTheDocument();
-    expect(screen.getByText(/درگاه نمایشی|نمایشی/)).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("heading", { name: "درگاه نمایشی" }),
+    ).toBeInTheDocument();
   });
 
   it("links to the tree view of the auctions", () => {
@@ -38,6 +44,7 @@ describe("LandingRules", () => {
         <LandingRules />
       </MemoryRouter>,
     );
+
     expect(screen.getByRole("link", { name: /نمای درختی/ })).toHaveAttribute(
       "href",
       "/auctions?view=tree",
