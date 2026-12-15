@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getAuction } from "../api/auctions";
 import { ApiError } from "../api/client";
-import AuctionImage from "../components/auction/AuctionImage";
+import AuctionGallery from "../components/auction/AuctionGallery";
 import BidForm from "../components/auction/BidForm";
 import BidHistory from "../components/auction/BidHistory";
 import CountdownTimer from "../components/auction/CountdownTimer";
@@ -51,7 +51,6 @@ export default function AuctionDetail() {
     [id],
   );
 
-  // قیمت و پیشنهادها هر چند ثانیه تازه می‌شوند
   useEffect(() => {
     if (!data || data.status !== "running" || isEnded(data)) return;
     const timer = setInterval(reload, POLL_MS);
@@ -108,11 +107,7 @@ export default function AuctionDetail() {
       </div>
 
       <section className="h-fit space-y-4 rounded-2xl border border-line bg-surface p-5">
-        <AuctionImage
-          src={data.image}
-          alt={data.title}
-          className="h-56 w-full rounded-xl"
-        />
+        <AuctionGallery images={data.images} title={data.title} />
 
         <div className="flex items-start justify-between gap-3">
           <h1 className="text-xl font-bold">{data.title}</h1>

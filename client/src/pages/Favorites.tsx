@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Heart } from "lucide-react";
-import { getAuction } from "../api/auctions";
+import { listFavorites } from "../api/favorites";
 import AuctionCard from "../components/auction/AuctionCard";
 import { ErrorBlock, Loading } from "../components/ui/StatusBlocks";
 import useApi from "../hooks/useApi";
@@ -10,15 +10,8 @@ export default function Favorites() {
   const { user, favorites } = useAppContext();
 
   const { data, error, loading, reload } = useApi(
-    async (signal) => {
-      const results = await Promise.allSettled(
-        favorites.map((id) => getAuction(id, signal)),
-      );
-      return results.flatMap((r) =>
-        r.status === "fulfilled" ? [r.value] : [],
-      );
-    },
-    [favorites.join(",")],
+    async (signal) => (user ? listFavorites(signal) : []),
+    [user?.email, favorites.join(",")],
   );
 
   if (!user) {

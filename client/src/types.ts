@@ -40,6 +40,7 @@ export interface AuctionDetail extends Auction {
   reviewReason: string | null;
   myStatus: MyStatus | null;
   bids: Bid[];
+  images: string[];
 }
 
 export interface MyBidItem extends Omit<Auction, "status"> {
@@ -88,13 +89,6 @@ export interface AppNotification {
   link: string | null;
 }
 
-export type NewNotification = Pick<
-  AppNotification,
-  "type" | "title" | "text"
-> & {
-  link?: string | null;
-};
-
 export interface NotificationsApi {
   items: AppNotification[];
   unread: number;
@@ -141,7 +135,6 @@ export interface AppContext {
   favorites: number[];
   toggleFavorite: (id: number) => void;
   notifications: NotificationsApi;
-  notify: (notification: NewNotification) => void;
 }
 
 export interface Option<K extends string = string> {

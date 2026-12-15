@@ -36,8 +36,8 @@ import NotFound from "./pages/NotFound";
 
 import useTheme from "./hooks/useTheme";
 import useApi from "./hooks/useApi";
-
-import { initialNotifications } from "./data/notifications";
+import useFavoritesState from "./hooks/useFavoritesState";
+import useServerNotifications from "./hooks/useServerNotifications";
 
 import {
   fetchMe,
@@ -49,51 +49,22 @@ import {
 import { listCategories } from "./api/categories";
 
 import type { RegisterInput } from "./api/auth";
-
-import type { AppNotification, NotificationsApi, User } from "./types";
+import type { User } from "./types";
 
 import { Loading } from "./components/ui/StatusBlocks";
 
-type NewNotification = Pick<AppNotification, "type" | "title" | "text"> & {
-  link?: string | null;
-};
-
-const load = <T,>(key: string, fallback: T): T => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const save = (key: string, value: unknown): void => {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    console.warn(`ذخیره‌ی «${key}» ممکن نشد (حافظه‌ی مرورگر پر است).`);
-  }
-};
-
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
+
+  const { favorites, toggleFavorite } = useFavoritesState(user);
+  const notifications = useServerNotifications(user);
+
   const [authReady, setAuthReady] = useState(false);
-
-  const [favorites, setFavorites] = useState<number[]>(() =>
-    load<number[]>("favorites", []),
-  );
-
-  const [items, setItems] = useState<AppNotification[]>(() =>
-    load<AppNotification[]>("notifications", initialNotifications),
-  );
 
   const [dark, toggleTheme] = useTheme();
 
   // دریافت دسته‌بندی‌ها از API
   const categoriesApi = useApi((signal) => listCategories(signal), []);
-
-  useEffect(() => save("favorites", favorites), [favorites]);
-  useEffect(() => save("notifications", items), [items]);
 
   // دریافت وضعیت نشست کاربر از سرور
   useEffect(() => {
@@ -102,6 +73,8 @@ export default function App() {
     // کلیدهای شبیه‌سازی قدیمی دیگر استفاده نمی‌شوند
     localStorage.removeItem("user");
     localStorage.removeItem("accounts");
+    localStorage.removeItem("favorites");
+    localStorage.removeItem("notifications");
 
     fetchMe()
       .then((u) => {
@@ -119,57 +92,16 @@ export default function App() {
     };
   }, []);
 
-  const addNotification = (n: NewNotification) =>
-    setItems((prev) => [
-      {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        at: new Date().toISOString(),
-        read: false,
-        link: null,
-        ...n,
-      },
-      ...prev,
-    ]);
-
-  const notifications: NotificationsApi = {
-    items,
-    unread: items.filter((x) => !x.read).length,
-
-    markRead: (id) =>
-      setItems((prev) =>
-        prev.map((x) => (x.id === id ? { ...x, read: true } : x)),
-      ),
-
-    markAllRead: () =>
-      setItems((prev) => prev.map((x) => ({ ...x, read: true }))),
-
-    remove: (id) => setItems((prev) => prev.filter((x) => x.id !== id)),
-  };
-
   // ورود به حساب کاربری از طریق API
   const login = async (email: string, password: string): Promise<void> => {
     const u = await loginRequest(email, password);
-
     setUser(u);
-
-    addNotification({
-      type: "system",
-      title: "ورود به حساب",
-      text: `با ایمیل ${u.email} وارد حساب کاربری خود شدید.`,
-    });
   };
 
   // ثبت‌نام از طریق API
   const register = async (input: RegisterInput): Promise<void> => {
     const u = await registerRequest(input);
-
     setUser(u);
-
-    addNotification({
-      type: "system",
-      title: "حساب شما ساخته شد",
-      text: `به اوج‌بها خوش آمدید. حساب ${u.email} با موفقیت ایجاد شد.`,
-    });
   };
 
   // خروج از حساب کاربری
@@ -181,11 +113,6 @@ export default function App() {
       // رابط کاربری از حساب خارج می‌شود.
     });
   };
-
-  const toggleFavorite = (id: number) =>
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
 
   const themeProps = {
     dark,
@@ -219,7 +146,6 @@ export default function App() {
             toggleFavorite={toggleFavorite}
             notifications={notifications}
             onLogout={logout}
-            notify={addNotification}
             categories={categoriesApi.data ?? []}
             reloadCategories={categoriesApi.reload}
             {...themeProps}

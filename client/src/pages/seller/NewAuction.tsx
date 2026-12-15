@@ -2,18 +2,17 @@ import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { createAuction, uploadAuctionImage } from "../../api/auctions";
+import { addAuctionImage, createAuction } from "../../api/auctions";
 import { ApiError } from "../../api/client";
 
 import AuctionCard from "../../components/auction/AuctionCard";
 import CategoryPicker from "../../components/seller/CategoryPicker";
-import ImageUpload from "../../components/ui/ImageUpload";
+import ImageGalleryUpload from "../../components/ui/ImageGalleryUpload";
 
-import useAppContext from "../../hooks/useAppContext";
 import { useCategories } from "../../hooks/useCategories";
 
 import { toEnglishDigits } from "../../utils/auction";
-import { dataUrlToBlob, resizeImageFile } from "../../utils/image";
+import { dataUrlToBlob } from "../../utils/image";
 import { leafOptions } from "../../utils/categoryTree";
 
 import type { Auction } from "../../types";
@@ -77,7 +76,6 @@ const validate = (v: Values): Record<string, string> => {
 };
 
 export default function NewAuction() {
-  const { notify } = useAppContext();
   const navigate = useNavigate();
 
   const { categories, reload: reloadCategories } = useCategories();
@@ -93,9 +91,7 @@ export default function NewAuction() {
     duration: 1440,
   });
 
-  const [image, setImage] = useState<string | null>(null);
-  const [imageError, setImageError] = useState("");
-  const [imageBusy, setImageBusy] = useState(false);
+  const [images, setImages] = useState<string[]>([]);
 
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -136,27 +132,13 @@ export default function NewAuction() {
     (name: "startPrice" | "bidStep") => (e: ChangeEvent<HTMLInputElement>) =>
       setField(name, toEnglishDigits(e.target.value).slice(0, 12));
 
-  const handleImageFile = async (file: File) => {
-    setImageError("");
-    setImageBusy(true);
-
-    try {
-      setImage(await resizeImageFile(file));
-    } catch (error) {
-      setImage(null);
-      setImageError(error instanceof Error ? error.message : GENERIC_ERROR);
-    } finally {
-      setImageBusy(false);
-    }
-  };
-
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setSubmitted(true);
     setFormError("");
 
-    if (submitting || imageBusy || Object.keys(errors).length > 0) return;
+    if (submitting || Object.keys(errors).length > 0) return;
 
     setSubmitting(true);
 
@@ -172,13 +154,12 @@ export default function NewAuction() {
 
       reloadCategories();
 
-      let imageFailed = false;
-
-      if (image) {
+      let failed = 0;
+      for (const image of images) {
         try {
-          await uploadAuctionImage(created.id, dataUrlToBlob(image));
+          await addAuctionImage(created.id, dataUrlToBlob(image));
         } catch {
-          imageFailed = true;
+          failed += 1;
         }
       }
 
@@ -187,16 +168,14 @@ export default function NewAuction() {
           ? `مزایده‌ی «${created.title}» منتشر شد.`
           : created.status === "pending_review"
             ? `مزایده‌ی «${created.title}» برای بررسی مدیر ارسال شد.`
-            : `مزایده‌ی «${created.title}» رد شد؛ دلیل را در «مزایده‌های من» ببینید.`;
+            : `مزایده‌ی «${created.title}» رد شد؛ دلیل را در همین فهرست ببینید.`;
 
-      notify({
-        type: "system",
-        title: "نتیجه‌ی ثبت مزایده",
-        text: imageFailed ? `${outcome} بارگذاری تصویر انجام نشد.` : outcome,
-        link: "/seller/auctions",
-      });
+      const notice =
+        failed > 0
+          ? `${outcome} بارگذاری ${failed.toLocaleString("fa-IR")} تصویر انجام نشد.`
+          : outcome;
 
-      navigate("/seller/auctions");
+      navigate("/seller/auctions", { state: { notice } });
     } catch (error) {
       if (error instanceof ApiError && error.fields) {
         setServerFields(error.fields);
@@ -219,7 +198,7 @@ export default function NewAuction() {
       leafOptions(categories).find((o) => o.slug === values.category)?.label ??
       "دسته‌بندی",
 
-    image,
+    image: images[0] ?? null,
 
     startPrice: price,
     bidStep: Number(values.bidStep || 0),
@@ -370,14 +349,7 @@ export default function NewAuction() {
           </p>
         </div>
 
-        <ImageUpload
-          id="image"
-          value={image}
-          onFile={(file) => void handleImageFile(file)}
-          onRemove={() => setImage(null)}
-          busy={imageBusy}
-          error={imageError}
-        />
+        <ImageGalleryUpload id="images" images={images} onChange={setImages} />
 
         {formError && (
           <p
@@ -390,15 +362,11 @@ export default function NewAuction() {
 
         <button
           type="submit"
-          disabled={submitting || imageBusy}
-          aria-busy={submitting || imageBusy}
+          disabled={submitting}
+          aria-busy={submitting}
           className="w-full rounded-xl bg-btn py-3 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {imageBusy
-            ? "در حال آماده‌سازی تصویر..."
-            : submitting
-              ? "در حال ثبت..."
-              : "ثبت مزایده"}
+          {submitting ? "در حال ثبت..." : "ثبت مزایده"}
         </button>
       </form>
 
