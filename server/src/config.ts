@@ -6,6 +6,7 @@ const schema = z.object({
     .default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   CLIENT_ORIGIN: z.string().url(),
+  COOKIE_SECURE: z.enum(["true", "false"]).optional(),
   DATABASE_URL: z.string().min(1),
   LOG_LEVEL: z
     .enum(["debug", "info", "warn", "error", "silent"])

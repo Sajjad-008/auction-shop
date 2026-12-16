@@ -84,6 +84,9 @@ export const messages = {
   tooManyAuctionImages: "هر مزایده حداکثر ۶ تصویر می‌تواند داشته باشد.",
   imageNotFound: "تصویر مورد نظر یافت نشد.",
   notificationNotFound: "اعلان مورد نظر یافت نشد.",
+  userNotFound: "کاربر مورد نظر یافت نشد.",
+  cannotSuspendSelf: "نمی‌توانید حساب خودتان را مسدود کنید.",
+  cannotSuspendAdmin: "حساب مدیر سامانه قابل مسدود شدن نیست.",
 };
 
 export const sendError = (

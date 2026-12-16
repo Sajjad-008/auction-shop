@@ -4,29 +4,46 @@ import { ConfigError, loadConfig } from "./config.js";
 import type { Config } from "./config.js";
 import { createDb, pingDb } from "./db/connection.js";
 import { createLogger } from "./logger.js";
+
 import { createIdentityRepository } from "./modules/identity/repository.js";
 import { createIdentityService } from "./modules/identity/service.js";
+
 import { createAuctionsRepository } from "./modules/auctions/repository.js";
 import { createAuctionsService } from "./modules/auctions/service.js";
+
 import { createCategoriesRepository } from "./modules/categories/repository.js";
 import { createCategoriesService } from "./modules/categories/service.js";
+
 import { createRuleBasedModerator } from "./modules/moderation/moderator.js";
+import { createHttpAiModerator } from "./modules/moderation/aiModerator.js";
+import { createLayeredModerator } from "./modules/moderation/layered.js";
+
 import { createBiddingRepository } from "./modules/bidding/repository.js";
 import { createBiddingService } from "./modules/bidding/service.js";
+
 import { createSimulatedGateway } from "./modules/settlements/gateway.js";
 import { createSettlementsRepository } from "./modules/settlements/repository.js";
 import { createSettlementsService } from "./modules/settlements/service.js";
+
 import { createPenaltiesRepository } from "./modules/penalties/repository.js";
 import { createPenaltiesService } from "./modules/penalties/service.js";
-import { createHttpAiModerator } from "./modules/moderation/aiModerator.js";
-import { createLayeredModerator } from "./modules/moderation/layered.js";
+
 import { createTicketsRepository } from "./modules/tickets/repository.js";
 import { createTicketsService } from "./modules/tickets/service.js";
+
 import { createFavoritesRepository } from "./modules/favorites/repository.js";
 import { createFavoritesService } from "./modules/favorites/service.js";
+
 import { createNotifier } from "./modules/notifications/notifier.js";
 import { createNotificationsRepository } from "./modules/notifications/repository.js";
 import { createNotificationsService } from "./modules/notifications/service.js";
+
+import { createAuditor } from "./modules/audit/auditor.js";
+import { createAuditRepository } from "./modules/audit/repository.js";
+import { createAuditService } from "./modules/audit/service.js";
+
+import { createUsersRepository } from "./modules/users/repository.js";
+import { createUsersService } from "./modules/users/service.js";
 
 dotenv.config({ quiet: true });
 
@@ -46,8 +63,17 @@ const start = (): void => {
   const db = createDb(config.DATABASE_URL);
 
   const notificationsRepo = createNotificationsRepository(db);
+
   const notifier = createNotifier(notificationsRepo, (error) =>
     logger.warn("notification_failed", {
+      message: error instanceof Error ? error.message : "unknown",
+    }),
+  );
+
+  const auditRepo = createAuditRepository(db);
+
+  const auditor = createAuditor(auditRepo, (error) =>
+    logger.warn("audit_failed", {
       message: error instanceof Error ? error.message : "unknown",
     }),
   );
@@ -84,6 +110,7 @@ const start = (): void => {
   const auctions = createAuctionsService(createAuctionsRepository(db), {
     moderator: createLayeredModerator(createRuleBasedModerator(), ai),
     notifier,
+    auditor,
   });
 
   const categories = createCategoriesService(createCategoriesRepository(db));
@@ -111,6 +138,7 @@ const start = (): void => {
   const penalties = createPenaltiesService(createPenaltiesRepository(db), {
     gateway,
     notifier,
+    auditor,
   });
 
   const app = createApp({
@@ -126,6 +154,8 @@ const start = (): void => {
     tickets,
     favorites: createFavoritesService(createFavoritesRepository(db)),
     notifications: createNotificationsService(notificationsRepo),
+    users: createUsersService(createUsersRepository(db), { auditor }),
+    audit: createAuditService(auditRepo),
   });
 
   const server = app.listen(config.PORT, () => {
