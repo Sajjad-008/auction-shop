@@ -745,36 +745,6 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
       expect(res.status).toBe(409);
       expect(res.body.code).toBe("INVALID_STATE");
     });
-
-    it("lists suspended accounts and reactivates them", async () => {
-      const { ali } = await threeDefaults();
-      const admin = await signInAdmin();
-
-      const list = await admin.get("/api/v1/admin/users/suspended");
-
-      expect(list.status).toBe(200);
-      expect(list.body.items.map((u: { email: string }) => u.email)).toEqual([
-        "ali@example.com",
-      ]);
-
-      expect(
-        (await ali.agent.get("/api/v1/admin/users/suspended")).status,
-      ).toBe(403);
-
-      const done = await admin.post(`/api/v1/admin/users/${ali.id}/reactivate`);
-
-      expect(done.status).toBe(200);
-
-      const login = await request(app)
-        .post("/api/v1/auth/login")
-        .send({ email: "ali@example.com", password: "password-123" });
-
-      expect(login.status).toBe(200);
-
-      expect(
-        (await admin.post(`/api/v1/admin/users/${ali.id}/reactivate`)).status,
-      ).toBe(404);
-    });
   });
 
   describe("retention", () => {

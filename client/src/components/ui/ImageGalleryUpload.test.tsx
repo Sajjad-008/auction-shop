@@ -134,13 +134,11 @@ describe("ImageGalleryUpload", () => {
 
   it("makes another image the main one by moving it to the front", async () => {
     const onChange = renderUpload(["d1", "d2", "d3"]);
-    await userEvent
-      .setup()
-      .click(
-        screen.getByRole("button", {
-          name: "انتخاب تصویر ۳ به‌عنوان تصویر اصلی",
-        }),
-      );
+    await userEvent.setup().click(
+      screen.getByRole("button", {
+        name: "انتخاب تصویر ۳ به‌عنوان تصویر اصلی",
+      }),
+    );
     expect(onChange).toHaveBeenCalledWith(["d3", "d1", "d2"]);
     expect(
       screen.queryByRole("button", {
@@ -153,5 +151,19 @@ describe("ImageGalleryUpload", () => {
     renderUpload(["d1", "d2"], vi.fn(), 2);
     expect(screen.queryByLabelText("تصاویر کالا")).not.toBeInTheDocument();
     expect(screen.getByText(/۲ از ۲/)).toBeInTheDocument();
+  });
+  it("hides the main-image star when the order is fixed", () => {
+    render(
+      <ImageGalleryUpload
+        id="images"
+        images={["d1", "d2"]}
+        onChange={vi.fn()}
+        allowCover={false}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: /به‌عنوان تصویر اصلی/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("تصویر اصلی")).toBeInTheDocument();
   });
 });

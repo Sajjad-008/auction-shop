@@ -15,8 +15,13 @@ const inAnHour = () => new Date(Date.now() + 60 * 60_000).toISOString();
 const anHourAgo = () => new Date(Date.now() - 60 * 60_000).toISOString();
 
 const detail = (overrides: Partial<AuctionDetail> = {}): AuctionDetail => ({
-  ...makeAuction({ id: 5, title: "ساعت مچی کلاسیک", endAt: inAnHour() }),
-  description: "توضیحات",
+  ...makeAuction({
+    id: 5,
+    title: "Ø³Ø§Ø¹Øª Ù…Ú†ÛŒ Ú©Ù„Ø§Ø³ÛŒÚ©",
+    endAt: inAnHour(),
+  }),
+  description: "ØªÙˆØ¶ÛŒØØ§Øª",
+  durationMinutes: 60,
   minNextBid: 1_000_000,
   isOwner: false,
   reviewReason: null,
@@ -27,7 +32,7 @@ const detail = (overrides: Partial<AuctionDetail> = {}): AuctionDetail => ({
 });
 
 const userWith = (role: Role): User => ({
-  name: "کاربر",
+  name: "Ú©Ø§Ø±Ø¨Ø±",
   email: `${role}@example.com`,
   role,
 });
@@ -76,7 +81,7 @@ beforeEach(() => {
 describe("BidForm for other visitors", () => {
   it("asks a guest to log in instead of showing the form", () => {
     renderForm(null);
-    expect(screen.getByRole("link", { name: /ورود/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /ÙˆØ±ÙˆØ¯/ })).toHaveAttribute(
       "href",
       "/login",
     );
@@ -85,13 +90,17 @@ describe("BidForm for other visitors", () => {
 
   it("explains that only buyers can bid", () => {
     renderForm(userWith("seller"));
-    expect(screen.getByText(/تنها حساب خریدار/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/ØªÙ†Ù‡Ø§ ØØ³Ø§Ø¨ Ø®Ø±ÛŒØØ§Ø±/),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("disables the form for an ended auction", () => {
     renderForm(userWith("buyer"), detail({ endAt: anHourAgo() }));
-    expect(screen.getByRole("button", { name: /پایان یافته/ })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /Ù¾Ø§ÛŒØ§Ù† ÛŒØ§ÙØªÙ‡/ }),
+    ).toBeDisabled();
   });
 });
 
@@ -101,8 +110,10 @@ describe("BidForm for a buyer", () => {
     const { onPlaced } = renderForm(userWith("buyer"));
 
     const user = await typeAmount("1000000");
-    await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
-    await user.click(screen.getByRole("button", { name: /تأیید/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Ø«Ø¨Øª Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯/ }),
+    );
+    await user.click(screen.getByRole("button", { name: /ØªØ£ÛŒÛŒØ¯/ }));
 
     await waitFor(() => expect(onPlaced).toHaveBeenCalled());
     expect(placeBid).toHaveBeenCalledWith(
@@ -110,7 +121,7 @@ describe("BidForm for a buyer", () => {
       1_000_000,
       expect.stringMatching(KEY_PATTERN),
     );
-    expect(screen.getByRole("status")).toHaveTextContent(/ثبت شد/);
+    expect(screen.getByRole("status")).toHaveTextContent(/Ø«Ø¨Øª Ø´Ø¯/);
   });
 
   it("points to the fines page when an unpaid fine blocks bidding", async () => {
@@ -118,27 +129,30 @@ describe("BidForm for a buyer", () => {
       new ApiError(
         403,
         "FINE_UNPAID",
-        "تا پرداخت جریمه‌ی عدم پرداخت، امکان ثبت پیشنهاد وجود ندارد.",
+        "ØªØ§ Ù¾Ø±Ø¯Ø§Ø®Øª Ø¬Ø±ÛŒÙ…Ù‡â€ŒÛŒ Ø¹Ø¯Ù… Ù¾Ø±Ø¯Ø§Ø®ØªØŒ Ø§Ù…Ú©Ø§Ù† Ø«Ø¨Øª Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯ ÙˆØ¬ÙˆØ¯ Ù†Ø¯Ø§Ø±Ø¯.",
       ),
     );
     renderForm(userWith("buyer"));
 
     const user = await typeAmount("1000000");
-    await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
-    await user.click(screen.getByRole("button", { name: /تأیید/ }));
-
-    expect(await screen.findByRole("link", { name: /جریمه/ })).toHaveAttribute(
-      "href",
-      "/penalties",
+    await user.click(
+      screen.getByRole("button", { name: /Ø«Ø¨Øª Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯/ }),
     );
+    await user.click(screen.getByRole("button", { name: /ØªØ£ÛŒÛŒØ¯/ }));
+
+    expect(
+      await screen.findByRole("link", { name: /Ø¬Ø±ÛŒÙ…Ù‡/ }),
+    ).toHaveAttribute("href", "/penalties");
   });
 
   it("does not call the server for an amount below the minimum", async () => {
     renderForm(userWith("buyer"));
     const user = await typeAmount("500000");
-    await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Ø«Ø¨Øª Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯/ }),
+    );
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/حداقل/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/ØØ¯Ø§Ù‚Ù„/);
     expect(placeBid).not.toHaveBeenCalled();
   });
 
@@ -147,7 +161,7 @@ describe("BidForm for a buyer", () => {
       new ApiError(
         409,
         "BID_TOO_LOW",
-        "حداقل مبلغ پیشنهاد ۱٬۱۰۰٬۰۰۰ تومان است.",
+        "ØØ¯Ø§Ù‚Ù„ Ù…Ø¨Ù„Øº Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯ Û±Ù¬Û±Û°Û°Ù¬Û°Û°Û° ØªÙˆÙ…Ø§Ù† Ø§Ø³Øª.",
         undefined,
         {
           minNextBid: 1_100_000,
@@ -157,34 +171,44 @@ describe("BidForm for a buyer", () => {
     const { onPlaced } = renderForm(userWith("buyer"));
 
     const user = await typeAmount("1000000");
-    await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
-    await user.click(screen.getByRole("button", { name: /تأیید/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Ø«Ø¨Øª Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯/ }),
+    );
+    await user.click(screen.getByRole("button", { name: /ØªØ£ÛŒÛŒØ¯/ }));
 
     await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(/حداقل مبلغ پیشنهاد/),
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /ØØ¯Ø§Ù‚Ù„ Ù…Ø¨Ù„Øº Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯/,
+      ),
     );
     expect(onPlaced).toHaveBeenCalled();
     expect(
-      screen.queryByRole("button", { name: /تأیید/ }),
+      screen.queryByRole("button", { name: /ØªØ£ÛŒÛŒØ¯/ }),
     ).not.toBeInTheDocument();
   });
 
   it("retries after a network error with the same idempotency key", async () => {
     vi.mocked(placeBid)
       .mockRejectedValueOnce(
-        new ApiError(0, "NETWORK_ERROR", "ارتباط با سرور برقرار نشد."),
+        new ApiError(
+          0,
+          "NETWORK_ERROR",
+          "Ø§Ø±ØªØ¨Ø§Ø· Ø¨Ø§ Ø³Ø±ÙˆØ± Ø¨Ø±Ù‚Ø±Ø§Ø± Ù†Ø´Ø¯.",
+        ),
       )
       .mockResolvedValueOnce(receipt);
     renderForm(userWith("buyer"));
 
     const user = await typeAmount("1000000");
-    await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
-    await user.click(screen.getByRole("button", { name: /تأیید/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Ø«Ø¨Øª Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯/ }),
+    );
+    await user.click(screen.getByRole("button", { name: /ØªØ£ÛŒÛŒØ¯/ }));
     await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(/ارتباط/),
+      expect(screen.getByRole("alert")).toHaveTextContent(/Ø§Ø±ØªØ¨Ø§Ø·/),
     );
 
-    await user.click(screen.getByRole("button", { name: /تأیید/ }));
+    await user.click(screen.getByRole("button", { name: /ØªØ£ÛŒÛŒØ¯/ }));
     await waitFor(() => expect(placeBid).toHaveBeenCalledTimes(2));
 
     const calls = vi.mocked(placeBid).mock.calls;

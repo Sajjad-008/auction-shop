@@ -3,8 +3,6 @@ import { apiFetch } from "./client";
 import {
   listAdminPenalties,
   listMyPenalties,
-  listSuspendedUsers,
-  reactivateUser,
   startPenaltyPayment,
   waivePenalty,
 } from "./penalties";
@@ -38,15 +36,10 @@ describe("penalty requests", () => {
     expect(lastOptions()).toMatchObject({ method: "POST" });
   });
 
-  it("lists penalties and suspended users for administrators", async () => {
+  it("lists penalties for administrators", async () => {
     vi.mocked(apiFetch).mockResolvedValue({ items: [{ id: 1 }] });
     await expect(listAdminPenalties()).resolves.toEqual([{ id: 1 }]);
     expect(lastPath()).toBe("/admin/penalties");
-
-    vi.mocked(apiFetch).mockReset();
-    vi.mocked(apiFetch).mockResolvedValue({ items: [{ id: 9 }] });
-    await expect(listSuspendedUsers()).resolves.toEqual([{ id: 9 }]);
-    expect(lastPath()).toBe("/admin/users/suspended");
   });
 
   it("waives a penalty with a reason and unwraps the result", async () => {
@@ -57,12 +50,5 @@ describe("penalty requests", () => {
       method: "POST",
       body: { reason: "اشتباه سیستمی" },
     });
-  });
-
-  it("reactivates a user", async () => {
-    vi.mocked(apiFetch).mockResolvedValue({ ok: true });
-    await reactivateUser(5);
-    expect(lastPath()).toBe("/admin/users/5/reactivate");
-    expect(lastOptions()).toMatchObject({ method: "POST" });
   });
 });

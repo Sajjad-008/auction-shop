@@ -104,4 +104,13 @@ describe("loadDatabaseConfig", () => {
       loadConfig({ ...valid, AI_MODERATION_TIMEOUT_MS: "10" }),
     ).toThrowError(/AI_MODERATION_TIMEOUT_MS/);
   });
+  it("uses secure cookies only in production unless COOKIE_SECURE says otherwise", () => {
+    expect(loadConfig(valid).COOKIE_SECURE).toBeUndefined();
+    expect(loadConfig({ ...valid, COOKIE_SECURE: "false" }).COOKIE_SECURE).toBe(
+      "false",
+    );
+    expect(() => loadConfig({ ...valid, COOKIE_SECURE: "maybe" })).toThrowError(
+      /COOKIE_SECURE/,
+    );
+  });
 });
