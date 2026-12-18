@@ -1,8 +1,11 @@
 import { AppError, messages } from "../../errors.js";
+import type { AuctionStatus } from "../../db/types.js";
 import type { PublicUser } from "../identity/service.js";
 import { noopNotifier } from "../notifications/notifier.js";
 import type { Notifier } from "../notifications/notifier.js";
 import { templates } from "../notifications/templates.js";
+import { noopAuditor } from "../audit/auditor.js";
+import type { Auditor } from "../audit/auditor.js";
 import type {
   ContentModerator,
   ModerationDecision,
@@ -24,6 +27,7 @@ const MAX_IMAGES = 6;
 export interface AuctionsOptions {
   moderator: ContentModerator;
   notifier?: Notifier;
+  auditor?: Auditor;
   now?: () => Date;
 }
 
@@ -36,6 +40,7 @@ export interface AuctionSummary {
   startPrice: number;
   bidStep: number;
   currentPrice: number;
+  minNextBid: number;
   bidCount: number;
   endAt: string | null;
   status: string;
@@ -59,6 +64,8 @@ export const toSummary = (a: AuctionWithCategory): AuctionSummary => ({
   startPrice: a.start_price,
   bidStep: a.bid_step,
   currentPrice: a.highest_bid ?? a.start_price,
+  minNextBid:
+    a.highest_bid === null ? a.start_price : a.highest_bid + a.bid_step,
   bidCount: a.bid_count,
   endAt: a.end_at ? a.end_at.toISOString() : null,
   status: a.status,
@@ -76,11 +83,13 @@ export const createAuctionsService = (
 ) => {
   const { moderator } = options;
   const notifier = options.notifier ?? noopNotifier;
+  const auditor = options.auditor ?? noopAuditor;
   const now = options.now ?? (() => new Date());
 
   const canView = (a: AuctionWithCategory, viewer?: PublicUser): boolean => {
     if (a.status === "running" && a.hidden_at === null) return true;
     if (!viewer) return false;
+
     return (
       viewer.id === a.seller_id ||
       viewer.role === "admin" ||
@@ -93,13 +102,17 @@ export const createAuctionsService = (
     seller: PublicUser,
   ): Promise<AuctionWithCategory> => {
     const found = await repo.findAuction(id);
+
     if (!found || found.seller_id !== seller.id) throw notFound();
+
     return found;
   };
 
   const mustFind = async (id: number): Promise<AuctionWithCategory> => {
     const found = await repo.findAuction(id);
+
     if (!found) throw notFound();
+
     return found;
   };
 
@@ -117,6 +130,55 @@ export const createAuctionsService = (
         reason: messages.moderationUnavailable,
       };
     }
+  };
+
+  const evaluate = async (input: CreateAuctionInput) => {
+    const categoryRows = await repo.listCategories();
+    const fit = selectability(categoryRows, input.category);
+
+    if (fit !== "ok") {
+      throw new AppError(422, "VALIDATION_ERROR", messages.validation, {
+        category:
+          fit === "not_leaf"
+            ? messages.categoryNotLeaf
+            : messages.categoryUnknown,
+      });
+    }
+
+    const category = categoryRows.find((row) => row.slug === input.category)!;
+
+    const decision = await runModeration(input);
+    const current = now();
+    const published = decision.outcome === "approved";
+
+    return {
+      decision,
+      outcome: (published
+        ? "approved"
+        : decision.outcome === "rejected"
+          ? "rejected"
+          : "pending") as "approved" | "rejected" | "pending",
+      record: {
+        categoryId: category.id,
+        title: input.title,
+        description: input.description,
+        searchText: normalizeText(`${input.title} ${input.description}`),
+        startPrice: input.startPrice,
+        bidStep: input.bidStep,
+        durationMinutes: input.durationMinutes,
+        status: (published
+          ? "running"
+          : decision.outcome === "rejected"
+            ? "rejected"
+            : "pending_review") as AuctionStatus,
+        reviewReason: decision.reason,
+        reviewedAt: decision.outcome === "needs_review" ? null : current,
+        publishedAt: published ? current : null,
+        endAt: published
+          ? new Date(current.getTime() + input.durationMinutes * 60_000)
+          : null,
+      },
+    };
   };
 
   const tellSeller = (
@@ -140,57 +202,36 @@ export const createAuctionsService = (
       seller: PublicUser,
       input: CreateAuctionInput,
     ): Promise<AuctionSummary> {
-      const categoryRows = await repo.listCategories();
-      const fit = selectability(categoryRows, input.category);
-
-      if (fit !== "ok") {
-        throw new AppError(422, "VALIDATION_ERROR", messages.validation, {
-          category:
-            fit === "not_leaf"
-              ? messages.categoryNotLeaf
-              : messages.categoryUnknown,
-        });
-      }
-
-      const category = categoryRows.find((row) => row.slug === input.category)!;
-
-      const decision = await runModeration(input);
-      const current = now();
-      const published = decision.outcome === "approved";
+      const { record, outcome, decision } = await evaluate(input);
 
       const id = await repo.insertAuction({
         sellerId: seller.id,
-        categoryId: category.id,
-        title: input.title,
-        description: input.description,
-        searchText: normalizeText(`${input.title} ${input.description}`),
-        startPrice: input.startPrice,
-        bidStep: input.bidStep,
-        durationMinutes: input.durationMinutes,
-        status: published
-          ? "running"
-          : decision.outcome === "rejected"
-            ? "rejected"
-            : "pending_review",
-        reviewReason: decision.reason,
-        reviewedAt: decision.outcome === "needs_review" ? null : current,
-        publishedAt: published ? current : null,
-        endAt: published
-          ? new Date(current.getTime() + input.durationMinutes * 60_000)
-          : null,
+        ...record,
       });
 
-      await tellSeller(
-        seller.id,
-        id,
-        input.title,
-        decision.outcome === "approved"
-          ? "approved"
-          : decision.outcome === "rejected"
-            ? "rejected"
-            : "pending",
-        decision.reason,
-      );
+      await tellSeller(seller.id, id, input.title, outcome, decision.reason);
+
+      return toSummary(await mustFind(id));
+    },
+
+    async update(
+      id: number,
+      seller: PublicUser,
+      input: CreateAuctionInput,
+    ): Promise<AuctionSummary> {
+      const current = await mustOwn(id, seller);
+
+      if (current.status !== "rejected") {
+        throw new AppError(409, "INVALID_STATE", messages.invalidState);
+      }
+
+      const { record, outcome, decision } = await evaluate(input);
+
+      if (!(await repo.updateRejected(id, record))) {
+        throw new AppError(409, "INVALID_STATE", messages.invalidState);
+      }
+
+      await tellSeller(seller.id, id, input.title, outcome, decision.reason);
 
       return toSummary(await mustFind(id));
     },
@@ -221,6 +262,7 @@ export const createAuctionsService = (
 
     async getDetail(id: number, viewer?: PublicUser) {
       const a = await repo.findAuction(id);
+
       if (!a || !canView(a, viewer)) throw notFound();
 
       const bids = await repo.listBids(id);
@@ -228,12 +270,14 @@ export const createAuctionsService = (
       const isOwner = viewer?.id === a.seller_id;
       const seesReason = isOwner || viewer?.role === "admin";
       const ended = a.end_at !== null && a.end_at.getTime() <= now().getTime();
+
       const hasBid =
         viewer !== undefined && bids.some((bid) => bid.userId === viewer.id);
 
       return {
         ...toSummary(a),
         description: a.description,
+        durationMinutes: a.duration_minutes,
         images: Array.from({ length: imageCount }, (_, i) =>
           imageUrl(a.id, i + 1),
         ),
@@ -258,9 +302,11 @@ export const createAuctionsService = (
 
     async getImage(id: number, position: number, viewer?: PublicUser) {
       const a = await repo.findAuction(id);
+
       if (!a || !canView(a, viewer)) throw notFound();
 
       const image = await repo.findImage(id, position);
+
       if (!image) throw imageNotFound();
 
       return {
@@ -273,11 +319,13 @@ export const createAuctionsService = (
       await mustOwn(id, seller);
 
       const type = detectImageType(data);
+
       if (!type) {
         throw new AppError(415, "INVALID_IMAGE", messages.invalidImage);
       }
 
       const position = await repo.addImage(id, type, data, MAX_IMAGES);
+
       if (position === undefined) {
         throw new AppError(
           409,
@@ -295,6 +343,7 @@ export const createAuctionsService = (
       seller: PublicUser,
     ): Promise<void> {
       await mustOwn(id, seller);
+
       if (!(await repo.removeImage(id, position))) throw imageNotFound();
     },
 
@@ -377,6 +426,15 @@ export const createAuctionsService = (
           endAt: null,
         });
       }
+
+      await auditor.record({
+        actorId: admin.id,
+        action:
+          input.decision === "approve" ? "auction.approve" : "auction.reject",
+        targetType: "auction",
+        targetId: id,
+        detail: input.reason ?? null,
+      });
 
       await tellSeller(
         a.seller_id,

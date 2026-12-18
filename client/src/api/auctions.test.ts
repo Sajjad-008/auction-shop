@@ -12,6 +12,7 @@ import {
   listMyBids,
   listPending,
   placeBid,
+  updateAuction,
 } from "./auctions";
 
 vi.mock("./client", () => ({ apiFetch: vi.fn() }));
@@ -89,6 +90,21 @@ describe("seller and administrator requests", () => {
     await expect(createAuction(input)).resolves.toEqual({ id: 9 });
     expect(lastPath()).toBe("/auctions");
     expect(lastOptions()).toMatchObject({ method: "POST", body: input });
+  });
+
+  it("updates a rejected auction with PUT and returns it", async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ auction: { id: 9 } });
+    const input = {
+      title: "ساعت مچی کلاسیک",
+      category: "watches",
+      description: "توضیحات بلند برای این کالا",
+      startPrice: 1_000_000,
+      bidStep: 100_000,
+      durationMinutes: 60,
+    };
+    await expect(updateAuction(9, input)).resolves.toEqual({ id: 9 });
+    expect(lastPath()).toBe("/auctions/9");
+    expect(lastOptions()).toMatchObject({ method: "PUT", body: input });
   });
 
   it("deletes an auction", async () => {

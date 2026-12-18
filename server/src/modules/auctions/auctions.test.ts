@@ -523,6 +523,203 @@ describe.skipIf(!url)("catalog API", () => {
     });
   });
 
+  describe("PUT /auctions/:id (edit and resubmit)", () => {
+    const createRejectedAuction = async (
+      agent: ReturnType<typeof request.agent>,
+    ) => {
+      const created = await agent
+        .post("/api/v1/auctions")
+        .send({ ...goodAuction, title: "فروش اسلحه کلت قدیمی" });
+
+      expect(created.status).toBe(201);
+      expect(created.body.auction.status).toBe("rejected");
+
+      return created.body.auction.id as number;
+    };
+
+    it("resubmits a clean rejected auction and publishes it with a new end time", async () => {
+      const { agent } = await signUp(
+        "seller",
+        "فروشنده نمونه",
+        "seller@example.com",
+      );
+      const id = await createRejectedAuction(agent);
+
+      const res = await agent.put(`/api/v1/auctions/${id}`).send({
+        ...goodAuction,
+        startPrice: 2_000_000,
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.auction).toMatchObject({
+        id,
+        title: goodAuction.title,
+        status: "running",
+        startPrice: 2_000_000,
+        currentPrice: 2_000_000,
+        minNextBid: 2_000_000,
+      });
+      expect(res.body.auction.endAt).toBe(minutes(60).toISOString());
+    });
+
+    it("keeps an auction rejected when its edited content is still prohibited", async () => {
+      const { agent } = await signUp(
+        "seller",
+        "فروشنده نمونه",
+        "seller@example.com",
+      );
+      const id = await createRejectedAuction(agent);
+
+      const res = await agent.put(`/api/v1/auctions/${id}`).send({
+        ...goodAuction,
+        title: "فروش اسلحه کلت قدیمی",
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.auction.status).toBe("rejected");
+      expect(res.body.auction.endAt).toBeNull();
+
+      const mine = await agent.get("/api/v1/seller/auctions");
+      const edited = mine.body.items.find(
+        (item: { id: number }) => item.id === id,
+      );
+      expect(edited.reviewReason).toContain("سلاح");
+    });
+
+    it("sends doubtful edited content to administrator review", async () => {
+      const { agent } = await signUp(
+        "seller",
+        "فروشنده نمونه",
+        "seller@example.com",
+      );
+      const id = await createRejectedAuction(agent);
+
+      const res = await agent.put(`/api/v1/auctions/${id}`).send({
+        ...goodAuction,
+        title: "شمشیر تزئینی عتیقه",
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.auction.status).toBe("pending_review");
+      expect(res.body.auction.endAt).toBeNull();
+    });
+
+    it("allows editing only rejected auctions and prevents a second resubmission", async () => {
+      const { agent, id: sellerId } = await signUp(
+        "seller",
+        "فروشنده نمونه",
+        "seller@example.com",
+      );
+      const runningId = await seed(sellerId, {
+        title: "ساعت مچی فعال",
+        status: "running",
+      });
+      const pendingId = await seed(sellerId, {
+        title: "ساعت مچی در انتظار بررسی",
+        status: "pending_review",
+      });
+      const rejectedId = await createRejectedAuction(agent);
+
+      const running = await agent
+        .put(`/api/v1/auctions/${runningId}`)
+        .send(goodAuction);
+      expect(running.status).toBe(409);
+      expect(running.body.code).toBe("INVALID_STATE");
+
+      const pending = await agent
+        .put(`/api/v1/auctions/${pendingId}`)
+        .send(goodAuction);
+      expect(pending.status).toBe(409);
+      expect(pending.body.code).toBe("INVALID_STATE");
+
+      const firstResubmission = await agent
+        .put(`/api/v1/auctions/${rejectedId}`)
+        .send(goodAuction);
+      expect(firstResubmission.status).toBe(200);
+
+      const secondResubmission = await agent
+        .put(`/api/v1/auctions/${rejectedId}`)
+        .send(goodAuction);
+      expect(secondResubmission.status).toBe(409);
+      expect(secondResubmission.body.code).toBe("INVALID_STATE");
+    });
+
+    it("allows only the owning seller to edit a rejected auction", async () => {
+      const owner = await signUp("seller", "فروشنده اصلی", "owner@example.com");
+      const other = await signUp("seller", "فروشنده دیگر", "other@example.com");
+      const buyer = await signUp("buyer", "خریدار نمونه", "buyer@example.com");
+      const id = await createRejectedAuction(owner.agent);
+
+      const otherSeller = await other.agent
+        .put(`/api/v1/auctions/${id}`)
+        .send(goodAuction);
+      expect(otherSeller.status).toBe(404);
+
+      const unknown = await owner.agent
+        .put("/api/v1/auctions/999999")
+        .send(goodAuction);
+      expect(unknown.status).toBe(404);
+
+      const buyerRes = await buyer.agent
+        .put(`/api/v1/auctions/${id}`)
+        .send(goodAuction);
+      expect(buyerRes.status).toBe(403);
+
+      const guest = await request(app)
+        .put(`/api/v1/auctions/${id}`)
+        .send(goodAuction);
+      expect(guest.status).toBe(401);
+    });
+
+    it("validates edited fields and categories and preserves existing images", async () => {
+      const { agent } = await signUp(
+        "seller",
+        "فروشنده نمونه",
+        "seller@example.com",
+      );
+      const id = await createRejectedAuction(agent);
+
+      const signature = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+      const image = Buffer.concat([signature, Buffer.alloc(64, 1)]);
+
+      const uploaded = await agent
+        .post(`/api/v1/auctions/${id}/images`)
+        .set("Content-Type", "image/png")
+        .send(image);
+      expect(uploaded.status).toBe(201);
+
+      const invalid = await agent.put(`/api/v1/auctions/${id}`).send({
+        ...goodAuction,
+        title: "ab",
+        startPrice: 10,
+      });
+
+      expect(invalid.status).toBe(422);
+      expect(invalid.body.fields).toHaveProperty("title");
+      expect(invalid.body.fields).toHaveProperty("startPrice");
+
+      const rootCategory = await agent.put(`/api/v1/auctions/${id}`).send({
+        ...goodAuction,
+        category: "electronics",
+      });
+
+      expect(rootCategory.status).toBe(422);
+      expect(rootCategory.body.fields).toHaveProperty("category");
+
+      const valid = await agent.put(`/api/v1/auctions/${id}`).send(goodAuction);
+
+      expect(valid.status).toBe(200);
+      expect(valid.body.auction.status).toBe("running");
+
+      const detail = await agent.get(`/api/v1/auctions/${id}`);
+      expect(detail.status).toBe(200);
+      expect(detail.body.auction.images).toHaveLength(1);
+      expect(detail.body.auction.image).toBe(`/api/v1/auctions/${id}/images/1`);
+    });
+  });
+
   describe("auction images", () => {
     const SIGNATURE = Buffer.from([
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,

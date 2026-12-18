@@ -122,10 +122,24 @@ export default function SellerAuctionRow({
         </div>
       </div>
 
-      {auction.status === "rejected" && auction.reviewReason && (
-        <p className="rounded-xl bg-danger-soft px-4 py-2 text-sm text-danger">
-          دلیل رد: {auction.reviewReason}
-        </p>
+      {auction.status === "rejected" && (
+        <div className="space-y-2">
+          <div className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
+            <p className="font-bold">دلیل رد مزایده:</p>
+            <p className="mt-1">
+              {auction.reviewReason || "این مزایده رد شده است."}
+            </p>
+          </div>
+
+          <div className="flex justify-end">
+            <Link
+              to={`/seller/edit/${auction.id}`}
+              className="inline-flex items-center justify-center rounded-xl bg-btn px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-btn-hover active:bg-btn-active"
+            >
+              ویرایش و ارسال دوباره
+            </Link>
+          </div>
+        </div>
       )}
 
       {auction.status === "running" && ended && (

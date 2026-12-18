@@ -15,8 +15,13 @@ const inAnHour = () => new Date(Date.now() + 60 * 60_000).toISOString();
 const anHourAgo = () => new Date(Date.now() - 60 * 60_000).toISOString();
 
 const detail = (overrides: Partial<AuctionDetail> = {}): AuctionDetail => ({
-  ...makeAuction({ id: 5, title: "ساعت مچی کلاسیک", endAt: inAnHour() }),
+  ...makeAuction({
+    id: 5,
+    title: "ساعت مچی کلاسیک",
+    endAt: inAnHour(),
+  }),
   description: "توضیحات",
+  durationMinutes: 60,
   minNextBid: 1_000_000,
   isOwner: false,
   reviewReason: null,
@@ -91,7 +96,9 @@ describe("BidForm for other visitors", () => {
 
   it("disables the form for an ended auction", () => {
     renderForm(userWith("buyer"), detail({ endAt: anHourAgo() }));
-    expect(screen.getByRole("button", { name: /پایان یافته/ })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /مزایده پایان یافته/ }),
+    ).toBeDisabled();
   });
 });
 

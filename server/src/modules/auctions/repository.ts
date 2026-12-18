@@ -102,6 +102,11 @@ export interface AuctionsRepository {
   ): Promise<{ contentType: string; data: Buffer } | undefined>;
 
   applyReview(id: number, patch: ReviewPatch): Promise<void>;
+
+  updateRejected(
+    id: number,
+    patch: Omit<NewAuctionRecord, "sellerId">,
+  ): Promise<boolean>;
 }
 
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, "\\$&");
@@ -398,6 +403,32 @@ export const createAuctionsRepository = (
         })
         .where("id", "=", id)
         .execute();
+    },
+
+    // فقط وقتی مزایده هنوز «ردشده» است؛ شرط در خود دستور است تا دو ویرایش هم‌زمان تداخل نکنند
+    async updateRejected(id, patch) {
+      const result = await db
+        .updateTable("auctions")
+        .set({
+          category_id: patch.categoryId,
+          title: patch.title,
+          description: patch.description,
+          search_text: patch.searchText,
+          start_price: patch.startPrice,
+          bid_step: patch.bidStep,
+          duration_minutes: patch.durationMinutes,
+          status: patch.status,
+          review_reason: patch.reviewReason,
+          reviewed_by: null,
+          reviewed_at: patch.reviewedAt,
+          published_at: patch.publishedAt,
+          end_at: patch.endAt,
+        })
+        .where("id", "=", id)
+        .where("status", "=", "rejected")
+        .executeTakeFirst();
+
+      return Number(result.numUpdatedRows) > 0;
     },
   };
 };

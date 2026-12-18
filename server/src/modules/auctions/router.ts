@@ -46,18 +46,34 @@ export const createCategoriesRouter = ({ service }: Deps) => {
 export const createAuctionsRouter = ({ service, auth }: Deps) => {
   const router = Router();
 
+  // ثبت مزایده جدید
+  router.post("/", auth.requireRole("seller"), async (req, res) => {
+    const input = parseWith(createAuctionSchema, req.body);
+
+    const auction = await service.create(getUser(res)!, input);
+
+    res.status(201).json({ auction });
+  });
+
+  // فهرست مزایده‌های عمومی
   router.get("/", async (req, res) => {
     res.json(await service.listPublic(parseWith(listQuerySchema, req.query)));
   });
 
-  router.post("/", auth.requireRole("seller"), async (req, res) => {
+  // ویرایش مزایده ردشده توسط فروشنده
+  router.put("/:id", auth.requireRole("seller"), async (req, res) => {
     const input = parseWith(createAuctionSchema, req.body);
 
-    res
-      .status(201)
-      .json({ auction: await service.create(getUser(res)!, input) });
+    res.json({
+      auction: await service.update(
+        parseId(req.params.id),
+        getUser(res)!,
+        input,
+      ),
+    });
   });
 
+  // جزئیات مزایده
   router.get("/:id", auth.optionalAuth, async (req, res) => {
     res.json({
       auction: await service.getDetail(parseId(req.params.id), getUser(res)),
@@ -78,6 +94,7 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
     return position;
   };
 
+  // دریافت تصویر مزایده
   router.get("/:id/images/:n", auth.optionalAuth, async (req, res) => {
     const image = await service.getImage(
       parseId(req.params.id),
@@ -86,15 +103,18 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
     );
 
     res.type(image.contentType);
-    // تصویر باید از مبدأ فرانت (پورت دیگر) هم قابل نمایش باشد
+
     res.set("Cross-Origin-Resource-Policy", "cross-origin");
+
     res.set(
       "Cache-Control",
       image.isPublic ? "public, max-age=300" : "private, no-store",
     );
+
     res.send(image.data);
   });
 
+  // افزودن تصویر به مزایده
   router.post(
     "/:id/images",
     auth.requireRole("seller"),
@@ -117,6 +137,7 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
     },
   );
 
+  // حذف تصویر مزایده
   router.delete(
     "/:id/images/:n",
     auth.requireRole("seller"),
@@ -131,8 +152,10 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
     },
   );
 
+  // حذف مزایده
   router.delete("/:id", auth.requireRole("seller"), async (req, res) => {
     await service.remove(parseId(req.params.id), getUser(res)!);
+
     res.status(204).end();
   });
 

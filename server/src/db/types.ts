@@ -154,6 +154,16 @@ export interface TicketImagesTable {
   data: Buffer;
 }
 
+export interface AuditLogTable {
+  id: Generated<number>;
+  actor_id: number;
+  action: string;
+  target_type: string;
+  target_id: number | null;
+  detail: string | null;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -170,6 +180,7 @@ export interface Database {
   tickets: TicketsTable;
   ticket_messages: TicketMessagesTable;
   ticket_images: TicketImagesTable;
+  audit_log: AuditLogTable;
 }
 
 export interface SettlementsTable {

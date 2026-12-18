@@ -5,11 +5,14 @@ import { noopNotifier } from "../notifications/notifier.js";
 import type { Notifier } from "../notifications/notifier.js";
 import { templates } from "../notifications/templates.js";
 import type { SimulatedGateway } from "../settlements/gateway.js";
+import { noopAuditor } from "../audit/auditor.js";
+import type { Auditor } from "../audit/auditor.js";
 import type { PenaltiesRepository, PenaltyRecord } from "./repository.js";
 
 export interface PenaltiesOptions {
   gateway: SimulatedGateway;
   notifier?: Notifier;
+  auditor?: Auditor;
   now?: () => Date;
 }
 
@@ -42,6 +45,7 @@ export const createPenaltiesService = (
   const { gateway } = options;
   const now = options.now ?? (() => new Date());
   const notifier = options.notifier ?? noopNotifier;
+  const auditor = options.auditor ?? noopAuditor;
 
   return {
     async listMine(user: PublicUser) {
@@ -101,23 +105,15 @@ export const createPenaltiesService = (
         }),
       });
 
+      await auditor.record({
+        actorId: admin.id,
+        action: "penalty.waive",
+        targetType: "penalty",
+        targetId: id,
+        detail: reason,
+      });
+
       return toAdminDto(penalty);
-    },
-
-    async listSuspended() {
-      return repo.listSuspended();
-    },
-
-    async reactivate(userId: number) {
-      const done = await repo.reactivate(userId);
-
-      if (!done) {
-        throw new AppError(
-          404,
-          "USER_NOT_FOUND",
-          messages.suspendedUserNotFound,
-        );
-      }
     },
   };
 };

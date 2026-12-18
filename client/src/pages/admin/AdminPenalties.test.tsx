@@ -3,19 +3,12 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import AdminPenalties from "./AdminPenalties";
-import {
-  listAdminPenalties,
-  listSuspendedUsers,
-  reactivateUser,
-  waivePenalty,
-} from "../../api/penalties";
+import { listAdminPenalties, waivePenalty } from "../../api/penalties";
 import type { AdminPenalty } from "../../types";
 
 vi.mock("../../api/penalties", () => ({
   listAdminPenalties: vi.fn(),
-  listSuspendedUsers: vi.fn(),
   waivePenalty: vi.fn(),
-  reactivateUser: vi.fn(),
 }));
 
 const fine: AdminPenalty = {
@@ -42,9 +35,7 @@ const renderPage = () =>
 
 beforeEach(() => {
   vi.mocked(listAdminPenalties).mockReset().mockResolvedValue([fine]);
-  vi.mocked(listSuspendedUsers).mockReset().mockResolvedValue([]);
   vi.mocked(waivePenalty).mockReset();
-  vi.mocked(reactivateUser).mockReset();
 });
 
 describe("AdminPenalties", () => {
@@ -79,17 +70,5 @@ describe("AdminPenalties", () => {
     await waitFor(() =>
       expect(waivePenalty).toHaveBeenCalledWith(3, "اشتباه سیستمی"),
     );
-  });
-
-  it("reactivates a suspended account", async () => {
-    vi.mocked(listSuspendedUsers).mockResolvedValue([
-      { id: 9, name: "علی رضایی", email: "ali@example.com" },
-    ]);
-    vi.mocked(reactivateUser).mockResolvedValue(undefined);
-    renderPage();
-
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: /فعال‌سازی/ }));
-    await waitFor(() => expect(reactivateUser).toHaveBeenCalledWith(9));
   });
 });

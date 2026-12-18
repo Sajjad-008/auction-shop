@@ -35,6 +35,10 @@ import { createFavoritesRouter } from "./modules/favorites/router.js";
 import type { FavoritesService } from "./modules/favorites/service.js";
 import { createNotificationsRouter } from "./modules/notifications/router.js";
 import type { NotificationsService } from "./modules/notifications/service.js";
+import { createAuditRouter } from "./modules/audit/router.js";
+import type { AuditService } from "./modules/audit/service.js";
+import { createUsersRouter } from "./modules/users/router.js";
+import type { UsersService } from "./modules/users/service.js";
 
 export interface AppDeps {
   config: Config;
@@ -51,6 +55,8 @@ export interface AppDeps {
   tickets?: TicketsService;
   favorites?: FavoritesService;
   notifications?: NotificationsService;
+  users?: UsersService;
+  audit?: AuditService;
 }
 
 const DEFAULT_AUTH_LIMITS = { windowMs: 15 * 60 * 1000, limit: 20 };
@@ -71,6 +77,8 @@ export const createApp = ({
   tickets,
   favorites,
   notifications,
+  users,
+  audit,
 }: AppDeps): Express => {
   const app = express();
 
@@ -97,7 +105,9 @@ export const createApp = ({
       createAuthRouter({
         identity,
         auth,
-        secureCookies: config.NODE_ENV === "production",
+        secureCookies: config.COOKIE_SECURE
+          ? config.COOKIE_SECURE === "true"
+          : config.NODE_ENV === "production",
         limits: authRateLimit,
       }),
     );
@@ -146,6 +156,14 @@ export const createApp = ({
         "/api/v1",
         createNotificationsRouter({ service: notifications, auth }),
       );
+    }
+
+    if (users) {
+      app.use("/api/v1", createUsersRouter({ service: users, auth }));
+    }
+
+    if (audit) {
+      app.use("/api/v1", createAuditRouter({ service: audit, auth }));
     }
   }
 

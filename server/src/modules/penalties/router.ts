@@ -65,27 +65,5 @@ export const createPenaltiesRouter = ({ service, auth }: Deps) => {
     },
   );
 
-  router.get(
-    "/admin/users/suspended",
-    auth.requireRole("admin"),
-    async (_req, res) => {
-      res.json({ items: await service.listSuspended() });
-    },
-  );
-
-  router.post(
-    "/admin/users/:id/reactivate",
-    auth.requireRole("admin"),
-    async (req, res) => {
-      const id = parseId(
-        req.params.id,
-        "USER_NOT_FOUND",
-        messages.suspendedUserNotFound,
-      );
-      await service.reactivate(id);
-      res.status(200).json({ ok: true });
-    },
-  );
-
   return router;
 };
