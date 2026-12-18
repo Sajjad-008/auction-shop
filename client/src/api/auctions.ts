@@ -44,10 +44,15 @@ const buildQuery = (params: ListParams): string => {
     ["page", params.page],
     ["pageSize", params.pageSize],
   ];
+
   const search = new URLSearchParams();
+
   for (const [key, value] of entries) {
-    if (value !== undefined && value !== "") search.set(key, String(value));
+    if (value !== undefined && value !== "") {
+      search.set(key, String(value));
+    }
   }
+
   const text = search.toString();
   return text ? `?${text}` : "";
 };
@@ -56,8 +61,11 @@ export const listAuctions = (params: ListParams = {}, signal?: AbortSignal) =>
   apiFetch<AuctionPage>(`/auctions${buildQuery(params)}`, { signal });
 
 export const getAuction = async (id: number | string, signal?: AbortSignal) =>
-  (await apiFetch<{ auction: AuctionDetail }>(`/auctions/${id}`, { signal }))
-    .auction;
+  (
+    await apiFetch<{ auction: AuctionDetail }>(`/auctions/${id}`, {
+      signal,
+    })
+  ).auction;
 
 export const placeBid = (
   auctionId: number,
@@ -78,6 +86,14 @@ export const createAuction = async (input: NewAuctionInput) =>
     })
   ).auction;
 
+export const updateAuction = async (id: number, input: NewAuctionInput) =>
+  (
+    await apiFetch<{ auction: Auction }>(`/auctions/${id}`, {
+      method: "PUT",
+      body: input,
+    })
+  ).auction;
+
 export const deleteAuction = (id: number) =>
   apiFetch<void>(`/auctions/${id}`, { method: "DELETE" });
 
@@ -88,11 +104,16 @@ export const addAuctionImage = (id: number, image: Blob) =>
   });
 
 export const deleteAuctionImage = (id: number, position: number) =>
-  apiFetch<void>(`/auctions/${id}/images/${position}`, { method: "DELETE" });
+  apiFetch<void>(`/auctions/${id}/images/${position}`, {
+    method: "DELETE",
+  });
 
 export const listMyAuctions = async (signal?: AbortSignal) =>
-  (await apiFetch<{ items: SellerAuction[] }>("/seller/auctions", { signal }))
-    .items;
+  (
+    await apiFetch<{ items: SellerAuction[] }>("/seller/auctions", {
+      signal,
+    })
+  ).items;
 
 export const listMyBids = async (signal?: AbortSignal) =>
   (await apiFetch<{ items: MyBidItem[] }>("/me/bids", { signal })).items;

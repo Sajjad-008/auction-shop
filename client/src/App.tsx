@@ -23,10 +23,13 @@ import SellerDashboard from "./pages/seller/SellerDashboard";
 import SellerAuctions from "./pages/seller/SellerAuctions";
 import NewAuction from "./pages/seller/NewAuction";
 import SellerOrders from "./pages/seller/SellerOrders";
+import EditAuction from "./pages/seller/EditAuction";
 
 import AdminHome from "./pages/admin/AdminHome";
 import AdminPenalties from "./pages/admin/AdminPenalties";
 import AdminCategories from "./pages/admin/AdminCategories";
+import AdminAudit from "./pages/admin/AdminAudit";
+import AdminUsers from "./pages/admin/AdminUsers";
 
 import Penalties from "./pages/Penalties";
 import PaymentGateway from "./pages/PaymentGateway";
@@ -246,6 +249,15 @@ export default function App() {
         />
 
         <Route
+          path="/seller/edit/:id"
+          element={
+            <RoleGuard role="seller">
+              <EditAuction />
+            </RoleGuard>
+          }
+        />
+
+        <Route
           path="/settlements"
           element={
             <RoleGuard role="buyer">
@@ -307,6 +319,25 @@ export default function App() {
           element={
             <RoleGuard role="admin">
               <AdminPenalties />
+            </RoleGuard>
+          }
+        />
+
+        {/* مسیرهای مدیریت کاربران و گزارش فعالیت‌ها */}
+        <Route
+          path="/admin/users"
+          element={
+            <RoleGuard role="admin">
+              <AdminUsers />
+            </RoleGuard>
+          }
+        />
+
+        <Route
+          path="/admin/audit"
+          element={
+            <RoleGuard role="admin">
+              <AdminAudit />
             </RoleGuard>
           }
         />

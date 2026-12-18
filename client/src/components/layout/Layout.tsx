@@ -32,12 +32,16 @@ export default function Layout({
   };
 
   let title = "همه مزایده‌ها";
+
   if (pathname === "/seller") title = "داشبورد فروشنده";
+  else if (pathname.startsWith("/seller/edit/")) title = "ویرایش مزایده";
   else if (pathname === "/seller/auctions") title = "مزایده‌های من";
   else if (pathname === "/seller/new") title = "ساخت مزایده‌ی جدید";
   else if (pathname === "/seller/orders") title = "سفارش‌ها";
   else if (pathname === "/admin/categories") title = "مدیریت دسته‌بندی‌ها";
   else if (pathname === "/admin/penalties") title = "جریمه‌ها و حساب‌ها";
+  else if (pathname === "/admin/users") title = "مدیریت کاربران";
+  else if (pathname === "/admin/audit") title = "گزارش ممیزی";
   else if (pathname.startsWith("/admin")) title = "پنل مدیریت";
   else if (pathname === "/active") title = "مزایده‌های فعال";
   else if (pathname === "/my-bids") title = "پیشنهادهای من";
@@ -55,7 +59,9 @@ export default function Layout({
   else if (pathname.startsWith("/category/")) {
     const crumbs = getBreadcrumb(categories, pathname.split("/")[2] ?? "");
     title = crumbs[crumbs.length - 1]?.name ?? "دسته‌بندی";
-  } else if (pathname.startsWith("/auction/")) title = "جزئیات مزایده";
+  } else if (pathname.startsWith("/auction/")) {
+    title = "جزئیات مزایده";
+  }
 
   return (
     <CategoriesProvider value={{ categories, reload: reloadCategories }}>
@@ -77,6 +83,7 @@ export default function Layout({
             user={user}
             notifications={notifications}
           />
+
           <main>
             <Outlet context={context satisfies AppContext} />
           </main>

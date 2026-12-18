@@ -35,6 +35,7 @@ export interface Bid {
 
 export interface AuctionDetail extends Auction {
   description: string;
+  durationMinutes: number;
   minNextBid: number;
   isOwner: boolean;
   reviewReason: string | null;
@@ -203,10 +204,23 @@ export interface AdminPenalty extends Penalty {
   userEmail: string;
 }
 
-export interface SuspendedUser {
+export interface AdminUser {
   id: number;
   name: string;
   email: string;
+  role: Role;
+  status: "active" | "suspended";
+  createdAt: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  actorName: string;
+  action: string;
+  targetType: string;
+  targetId: number | null;
+  detail: string | null;
+  at: string;
 }
 
 export interface Category {

@@ -1,10 +1,5 @@
 import { useState } from "react";
-import {
-  listAdminPenalties,
-  listSuspendedUsers,
-  reactivateUser,
-  waivePenalty,
-} from "../../api/penalties";
+import { listAdminPenalties, waivePenalty } from "../../api/penalties";
 import { ApiError } from "../../api/client";
 import { ErrorBlock, Loading } from "../../components/ui/StatusBlocks";
 import useApi from "../../hooks/useApi";
@@ -21,26 +16,19 @@ const statusLabel: Record<PenaltyStatus, string> = {
 
 export default function AdminPenalties() {
   const penalties = useApi((signal) => listAdminPenalties(signal), []);
-  const suspended = useApi((signal) => listSuspendedUsers(signal), []);
 
   const [waiving, setWaiving] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
-  if (
-    (penalties.loading && !penalties.data) ||
-    (suspended.loading && !suspended.data)
-  ) {
-    return <Loading />;
-  }
+  if (penalties.loading && !penalties.data) return <Loading />;
 
   if (penalties.error && !penalties.data) {
     return <ErrorBlock error={penalties.error} onRetry={penalties.reload} />;
   }
 
   const fines = penalties.data ?? [];
-  const accounts = suspended.data ?? [];
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -51,7 +39,6 @@ export default function AdminPenalties() {
       setWaiving(null);
       setReason("");
       penalties.reload();
-      suspended.reload();
     } catch (e) {
       setMessage(e instanceof ApiError ? e.message : GENERIC_ERROR);
     } finally {
@@ -78,40 +65,6 @@ export default function AdminPenalties() {
           {message}
         </p>
       )}
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold">حساب‌های مسدودشده</h2>
-
-        {accounts.length === 0 ? (
-          <p className="rounded-2xl border border-line bg-surface py-8 text-center text-muted">
-            حساب مسدودشده‌ای نیست.
-          </p>
-        ) : (
-          accounts.map((u) => (
-            <div
-              key={u.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
-            >
-              <div>
-                <p className="font-bold">{u.name}</p>
-
-                <p className="text-sm text-muted" dir="ltr">
-                  {u.email}
-                </p>
-              </div>
-
-              <button
-                onClick={() => void run(() => reactivateUser(u.id))}
-                disabled={busy}
-                aria-busy={busy}
-                className="rounded-xl bg-btn px-4 py-2 font-bold text-white transition-colors enabled:hover:bg-btn-hover enabled:active:bg-btn-active disabled:opacity-60"
-              >
-                فعال‌سازی
-              </button>
-            </div>
-          ))
-        )}
-      </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">جریمه‌ها</h2>

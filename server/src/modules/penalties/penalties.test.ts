@@ -675,7 +675,7 @@ describe.skipIf(!url)("penalties, re-opening and retention", () => {
 
   describe("administration", () => {
     it("lists fines for administrators only", async () => {
-      const { ali } = await scenario();
+      await scenario();
 
       current = hours(60);
       await service.sweep();

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import EditAuction from "./EditAuction";
+import EditAuction from "../../pages/seller/EditAuction";
 import { getAuction } from "../../api/auctions";
 import { ApiError } from "../../api/client";
 import { CategoriesProvider } from "../../hooks/useCategories";
@@ -15,6 +15,10 @@ vi.mock("../../api/auctions", () => ({
   updateAuction: vi.fn(),
   addAuctionImage: vi.fn(),
   deleteAuctionImage: vi.fn(),
+}));
+
+vi.mock("../../components/auction/FavoriteButton", () => ({
+  default: () => null,
 }));
 
 const detail = (overrides: Partial<AuctionDetail> = {}): AuctionDetail => ({
@@ -56,10 +60,13 @@ beforeEach(() => {
 describe("EditAuction", () => {
   it("shows the earlier reason and the prefilled form of a rejected auction", async () => {
     renderPage();
+
     expect(await screen.findByLabelText("عنوان مزایده")).toHaveValue(
       "ساعت ردشده",
     );
+
     expect(screen.getByText(/مغایر با قوانین/)).toBeInTheDocument();
+
     expect(screen.getByLabelText("مدت مزایده")).toHaveValue("360");
   });
 
@@ -67,20 +74,27 @@ describe("EditAuction", () => {
     vi.mocked(getAuction).mockResolvedValue(
       detail({ category: "electronics" }),
     );
+
     renderPage();
+
     expect(await screen.findByLabelText("دسته‌بندی")).toHaveValue("");
   });
 
   it("refuses auctions that are not rejected", async () => {
     vi.mocked(getAuction).mockResolvedValue(detail({ status: "running" }));
+
     renderPage();
+
     expect(await screen.findByText(/فقط مزایده‌ی ردشده/)).toBeInTheDocument();
+
     expect(screen.queryByLabelText("عنوان مزایده")).not.toBeInTheDocument();
   });
 
   it("treats someone else's auction and missing auctions as not found", async () => {
     vi.mocked(getAuction).mockResolvedValue(detail({ isOwner: false }));
+
     renderPage();
+
     expect(await screen.findByText(/یافت نشد/)).toBeInTheDocument();
   });
 
@@ -92,7 +106,9 @@ describe("EditAuction", () => {
         "مزایده‌ای با این شناسه یافت نشد.",
       ),
     );
+
     renderPage();
+
     expect(await screen.findByText(/یافت نشد/)).toBeInTheDocument();
   });
 });

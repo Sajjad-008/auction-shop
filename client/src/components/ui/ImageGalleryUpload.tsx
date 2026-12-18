@@ -11,6 +11,7 @@ interface Props {
   onChange: (images: string[]) => void;
   max?: number;
   label?: string;
+  allowCover?: boolean;
 }
 
 export default function ImageGalleryUpload({
@@ -19,6 +20,7 @@ export default function ImageGalleryUpload({
   onChange,
   max = 6,
   label = "تصاویر کالا",
+  allowCover = true,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -26,14 +28,17 @@ export default function ImageGalleryUpload({
 
   const addFiles = async (files: File[]) => {
     if (busy || files.length === 0) return;
+
     const room = Math.max(max - images.length, 0);
     const chosen = files.slice(0, room);
     const skipped = files.length - chosen.length;
 
     setError("");
     setBusy(true);
+
     const added: string[] = [];
     let failure = "";
+
     for (const file of chosen) {
       try {
         added.push(await resizeImageFile(file));
@@ -41,20 +46,25 @@ export default function ImageGalleryUpload({
         failure = e instanceof Error ? e.message : "تصویر قابل استفاده نیست.";
       }
     }
+
     if (added.length > 0) onChange([...images, ...added]);
+
     setError(
       failure ||
         (skipped > 0
           ? `حداکثر ${max.toLocaleString("fa-IR")} تصویر می‌توانید بارگذاری کنید.`
           : ""),
     );
+
     setBusy(false);
   };
 
   const makeCover = (index: number) =>
     onChange([images[index], ...images.filter((_, i) => i !== index)]);
+
   const remove = (index: number) =>
     onChange(images.filter((_, i) => i !== index));
+
   const full = images.length >= max;
   const number = (n: number) => n.toLocaleString("fa-IR");
 
@@ -78,11 +88,13 @@ export default function ImageGalleryUpload({
                 alt={`پیش‌نمایش تصویر ${number(index + 1)}`}
                 className="aspect-square w-full rounded-xl border border-line object-cover"
               />
+
               {index === 0 && (
                 <span className="absolute start-1 top-1 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-white">
                   تصویر اصلی
                 </span>
               )}
+
               <button
                 type="button"
                 onClick={() => remove(index)}
@@ -91,7 +103,8 @@ export default function ImageGalleryUpload({
               >
                 <X size={14} />
               </button>
-              {index > 0 && (
+
+              {index > 0 && allowCover && (
                 <button
                   type="button"
                   onClick={() => makeCover(index)}
@@ -122,6 +135,7 @@ export default function ImageGalleryUpload({
               e.target.value = "";
             }}
           />
+
           <label
             htmlFor={id}
             data-testid="dropzone"

@@ -22,9 +22,14 @@ vi.mock("../../api/auctions", () => ({
   addAuctionImage: vi.fn(),
   deleteAuctionImage: vi.fn(),
 }));
+
 vi.mock("../../utils/image", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../utils/image")>()),
   resizeImageFile: vi.fn(),
+}));
+
+vi.mock("../auction/FavoriteButton", () => ({
+  default: () => null,
 }));
 
 const values: AuctionFormValues = {
@@ -35,6 +40,7 @@ const values: AuctionFormValues = {
   bidStep: "100000",
   duration: 60,
 };
+
 const stored = [1, 2, 3].map((n) => `/api/v1/auctions/9/images/${n}`);
 
 const renderForm = (props: React.ComponentProps<typeof AuctionForm>) =>
@@ -55,11 +61,14 @@ beforeEach(() => {
   vi.mocked(createAuction)
     .mockReset()
     .mockResolvedValue(makeAuction({ id: 5, status: "running" }));
+
   vi.mocked(updateAuction)
     .mockReset()
     .mockResolvedValue(makeAuction({ id: 9, status: "running" }));
+
   vi.mocked(addAuctionImage).mockReset().mockResolvedValue({ position: 1 });
   vi.mocked(deleteAuctionImage).mockReset().mockResolvedValue(undefined);
+
   vi.mocked(resizeImageFile)
     .mockReset()
     .mockResolvedValue("data:image/jpeg;base64,AAAA");
@@ -68,12 +77,18 @@ beforeEach(() => {
 describe("AuctionForm in create mode", () => {
   it("creates the auction and goes back to the list", async () => {
     renderForm({ mode: "create" });
+
     const user = userEvent.setup();
+
     await user.type(screen.getByLabelText("عنوان مزایده"), "ساعت مچی کلاسیک");
+
     await user.selectOptions(screen.getByLabelText("دسته‌بندی"), "phones");
+
     await user.type(screen.getByLabelText("توضیحات"), values.description);
+
     await user.type(screen.getByLabelText(/قیمت پایه/), "1000000");
     await user.type(screen.getByLabelText(/گام پیشنهاد/), "100000");
+
     await user.click(screen.getByRole("button", { name: "ثبت مزایده" }));
 
     await waitFor(() =>
@@ -86,14 +101,17 @@ describe("AuctionForm in create mode", () => {
         durationMinutes: 1440,
       }),
     );
+
     expect(await screen.findByText("فهرست مزایده‌ها")).toBeInTheDocument();
   });
 
   it("does not call the server while fields are invalid", async () => {
     renderForm({ mode: "create" });
+
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "ثبت مزایده" }));
+
     expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
     expect(createAuction).not.toHaveBeenCalled();
   });
@@ -110,18 +128,23 @@ describe("AuctionForm in edit mode", () => {
 
   it("is prefilled and offers to resubmit", () => {
     edit();
+
     expect(screen.getByLabelText("عنوان مزایده")).toHaveValue(
       "ساعت مچی کلاسیک",
     );
+
     expect(screen.getByLabelText("دسته‌بندی")).toHaveValue("phones");
+
     expect(
       screen.getByRole("button", { name: /ارسال دوباره/ }),
     ).toBeInTheDocument();
+
     expect(screen.getAllByAltText(/پیش‌نمایش تصویر/)).toHaveLength(3);
   });
 
   it("does not offer a new main image while stored images remain", () => {
     edit();
+
     expect(
       screen.queryByRole("button", { name: /به‌عنوان تصویر اصلی/ }),
     ).not.toBeInTheDocument();
@@ -129,24 +152,34 @@ describe("AuctionForm in edit mode", () => {
 
   it("updates the auction, deletes the removed images from the highest position, then uploads new ones", async () => {
     edit();
+
     const user = userEvent.setup();
+
     await user.click(screen.getByRole("button", { name: "حذف تصویر ۳" }));
     await user.click(screen.getByRole("button", { name: "حذف تصویر ۱" }));
+
     await user.upload(
       screen.getByLabelText("تصاویر کالا"),
       new File(["x"], "new.png", { type: "image/png" }),
     );
+
     await screen.findAllByAltText(/پیش‌نمایش تصویر/);
+
     await user.click(screen.getByRole("button", { name: /ارسال دوباره/ }));
 
     await waitFor(() => expect(updateAuction).toHaveBeenCalledTimes(1));
+
     expect(vi.mocked(updateAuction).mock.calls[0][0]).toBe(9);
+
     await waitFor(() => expect(addAuctionImage).toHaveBeenCalledTimes(1));
+
     expect(vi.mocked(deleteAuctionImage).mock.calls).toEqual([
       [9, 3],
       [9, 1],
     ]);
+
     expect(vi.mocked(addAuctionImage).mock.calls[0][0]).toBe(9);
+
     expect(await screen.findByText("فهرست مزایده‌ها")).toBeInTheDocument();
   });
 
@@ -158,14 +191,19 @@ describe("AuctionForm in edit mode", () => {
         "وضعیت فعلی مزایده اجازه‌ی این کار را نمی‌دهد.",
       ),
     );
+
     edit();
+
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: /ارسال دوباره/ }));
+
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /اجازه‌ی این کار/,
     );
+
     expect(deleteAuctionImage).not.toHaveBeenCalled();
+
     expect(screen.queryByText("فهرست مزایده‌ها")).not.toBeInTheDocument();
   });
 });

@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   X,
   Scale,
+  Users,
+  ScrollText,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -167,6 +169,20 @@ export default function Sidebar({
               to="/admin/categories"
               icon={FolderTree}
               label="دسته‌بندی‌ها"
+              onClick={onClose}
+            />
+
+            <Item
+              to="/admin/users"
+              icon={Users}
+              label="کاربران"
+              onClick={onClose}
+            />
+
+            <Item
+              to="/admin/audit"
+              icon={ScrollText}
+              label="گزارش ممیزی"
               onClick={onClose}
             />
 
