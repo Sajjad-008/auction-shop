@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import SellerAuctionRow from "./SellerAuctionRow";
-import { makeAuction } from "../../test/fixtures";
+import { makeAuction, minutesFromNow } from "../../test/fixtures";
 import type { SellerAuction } from "../../types";
 
 const renderRow = (overrides: Partial<SellerAuction>) =>
@@ -38,17 +38,28 @@ describe("SellerAuctionRow", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers no edit link for auctions that are running or waiting for review", () => {
+  it("offers an edit link for a running auction that has not ended", () => {
     renderRow({ status: "running" });
+    expect(screen.getByRole("link", { name: "ویرایش مزایده" })).toHaveAttribute(
+      "href",
+      "/seller/edit/9",
+    );
     expect(
-      screen.queryByRole("link", { name: /ویرایش و ارسال دوباره/ }),
+      screen.queryByRole("link", { name: /ارسال دوباره/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers no edit link once the auction has ended", () => {
+    renderRow({ status: "running", endAt: minutesFromNow(-5) });
+    expect(
+      screen.queryByRole("link", { name: "ویرایش مزایده" }),
     ).not.toBeInTheDocument();
   });
 
   it("offers no edit link while the administrator is reviewing", () => {
     renderRow({ status: "pending_review", endAt: null });
     expect(
-      screen.queryByRole("link", { name: /ویرایش و ارسال دوباره/ }),
+      screen.queryByRole("link", { name: /ویرایش/ }),
     ).not.toBeInTheDocument();
   });
 });

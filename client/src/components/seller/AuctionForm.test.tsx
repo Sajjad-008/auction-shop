@@ -66,7 +66,10 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue(makeAuction({ id: 9, status: "running" }));
 
-  vi.mocked(addAuctionImage).mockReset().mockResolvedValue({ position: 1 });
+  vi.mocked(addAuctionImage)
+    .mockReset()
+    .mockResolvedValue({ position: 1, status: "approved" });
+
   vi.mocked(deleteAuctionImage).mockReset().mockResolvedValue(undefined);
 
   vi.mocked(resizeImageFile)
@@ -205,5 +208,74 @@ describe("AuctionForm in edit mode", () => {
     expect(deleteAuctionImage).not.toHaveBeenCalled();
 
     expect(screen.queryByText("فهرست مزایده‌ها")).not.toBeInTheDocument();
+  });
+});
+
+describe("AuctionForm editing a running auction", () => {
+  const live = (bidCount: number) =>
+    renderForm({
+      mode: "edit",
+      kind: "live",
+      auctionId: 9,
+      bidCount,
+      initialValues: values,
+      initialImages: stored,
+      initialImageStatuses: ["approved", "pending", "approved"],
+    });
+
+  it("always locks the duration and offers to save the changes", () => {
+    live(0);
+
+    expect(screen.getByLabelText("مدت مزایده")).toBeDisabled();
+
+    expect(
+      screen.getByRole("button", { name: "ذخیره‌ی تغییرات" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps every other field editable before the first bid", () => {
+    live(0);
+
+    expect(screen.getByLabelText("عنوان مزایده")).toBeEnabled();
+    expect(screen.getByLabelText("دسته‌بندی")).toBeEnabled();
+    expect(screen.getByLabelText(/قیمت پایه/)).toBeEnabled();
+    expect(screen.getByLabelText(/گام پیشنهاد/)).toBeEnabled();
+  });
+
+  it("locks title, category and prices after the first bid but not the description", () => {
+    live(2);
+
+    expect(screen.getByLabelText("عنوان مزایده")).toBeDisabled();
+    expect(screen.getByLabelText("دسته‌بندی")).toBeDisabled();
+    expect(screen.getByLabelText(/قیمت پایه/)).toBeDisabled();
+    expect(screen.getByLabelText(/گام پیشنهاد/)).toBeDisabled();
+
+    expect(screen.getByLabelText("توضیحات")).toBeEnabled();
+
+    expect(screen.getByText(/فقط توضیحات قابل ویرایش است/)).toBeInTheDocument();
+  });
+
+  it("saves with the existing duration and goes back to the list", async () => {
+    live(0);
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "ذخیره‌ی تغییرات" }));
+
+    await waitFor(() => expect(updateAuction).toHaveBeenCalledTimes(1));
+
+    expect(vi.mocked(updateAuction).mock.calls[0][1]).toMatchObject({
+      durationMinutes: 60,
+    });
+
+    expect(createAuction).not.toHaveBeenCalled();
+
+    expect(await screen.findByText("فهرست مزایده‌ها")).toBeInTheDocument();
+  });
+
+  it("marks the images that wait for review", () => {
+    live(0);
+
+    expect(screen.getByText("در انتظار بررسی")).toBeInTheDocument();
   });
 });
