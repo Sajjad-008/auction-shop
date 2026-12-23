@@ -47,6 +47,7 @@ const aiSays = (
     reason: outcome === "approved" ? null : "محتوای نامناسب",
   }),
 });
+
 const aiBroken: ImageModerator = {
   check: async () => {
     throw new Error("provider down");
@@ -71,6 +72,7 @@ describe.skipIf(!url)("image review", () => {
   ) => {
     const notifier = createNotifier(createNotificationsRepository(db));
     const auditor = createAuditor(createAuditRepository(db));
+
     app = createApp({
       config,
       logger: createLogger("silent"),
@@ -104,9 +106,11 @@ describe.skipIf(!url)("image review", () => {
     email: string,
   ) => {
     const agent = request.agent(app);
+
     const res = await agent
       .post("/api/v1/auth/register")
       .send({ name, email, password: "password-123", role });
+
     return { agent, id: res.body.user.id as number };
   };
 
@@ -120,10 +124,13 @@ describe.skipIf(!url)("image review", () => {
         role: "admin",
       })
       .execute();
+
     const agent = request.agent(app);
+
     await agent
       .post("/api/v1/auth/login")
       .send({ email: "admin@example.com", password: "password-123" });
+
     return agent;
   };
 
@@ -133,6 +140,7 @@ describe.skipIf(!url)("image review", () => {
   ): Promise<number> => {
     const description =
       "توضیحات نمونه برای این کالا که به اندازه‌ی کافی بلند است.";
+
     return (
       await db
         .insertInto("auctions")
@@ -159,16 +167,20 @@ describe.skipIf(!url)("image review", () => {
       .post(`/api/v1/auctions/${id}/images`)
       .set("Content-Type", "image/png")
       .send(data);
+
   const detail = async (agent: Agent, id: number) =>
     (await agent.get(`/api/v1/auctions/${id}`)).body.auction;
+
   const queue = async (admin: Agent, status = "pending") =>
     (await admin.get(`/api/v1/admin/images?status=${status}`)).body.items as {
       id: number;
       auctionId: number;
       status: string;
     }[];
+
   const decide = (admin: Agent, id: number, body: object) =>
     admin.post(`/api/v1/admin/images/${id}/decision`).send(body);
+
   const notices = (userId: number) =>
     db
       .selectFrom("notifications")
@@ -179,8 +191,10 @@ describe.skipIf(!url)("image review", () => {
 
   beforeAll(async () => {
     db = createDb(url!);
+
     const { error } = await createMigrator(db, migrations).migrateToLatest();
     if (error) throw error;
+
     categoryId = (
       await db
         .selectFrom("categories")
@@ -188,6 +202,7 @@ describe.skipIf(!url)("image review", () => {
         .where("slug", "=", "watches")
         .executeTakeFirstOrThrow()
     ).id;
+
     reviewRepo = createImageReviewRepository(db);
   });
 
@@ -195,6 +210,7 @@ describe.skipIf(!url)("image review", () => {
     await sql`truncate table audit_log, bids, auctions, sessions, users restart identity cascade`.execute(
       db,
     );
+
     useModerator();
   });
 
@@ -209,8 +225,10 @@ describe.skipIf(!url)("image review", () => {
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const id = await seedAuction(seller.id);
       const res = await upload(seller.agent, id, png(1));
+
       expect(res.status).toBe(201);
       expect(res.body).toEqual({ position: 1, status: "pending" });
 
@@ -222,16 +240,19 @@ describe.skipIf(!url)("image review", () => {
       const visitor = await detail(request.agent(app), id);
       expect(visitor.images).toEqual([]);
       expect(visitor.image).toBeNull();
+
       expect(
         (await request(app).get(`/api/v1/auctions/${id}/images/1`)).status,
       ).toBe(404);
+
       expect(
         (await seller.agent.get(`/api/v1/auctions/${id}/images/1`)).status,
       ).toBe(200);
-      expect(
-        (await signInAdmin())
-          .get(`/api/v1/auctions/${id}/images/1`)
-          .then((r) => r.status),
+
+      const admin = await signInAdmin();
+
+      await expect(
+        admin.get(`/api/v1/auctions/${id}/images/1`).then((r) => r.status),
       ).resolves.toBe(200);
     });
 
@@ -241,28 +262,34 @@ describe.skipIf(!url)("image review", () => {
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const admin = await signInAdmin();
       const id = await seedAuction(seller.id);
+
       await upload(seller.agent, id, png(1));
       await upload(seller.agent, id, png(2));
 
-      const second = (await queue(admin)).find(
-        (item) => item.id !== undefined && true,
-      )!;
       const items = await queue(admin);
       expect(items).toHaveLength(2);
+
       const target = items[0].id < items[1].id ? items[1] : items[0];
-      const approved = await decide(admin, target.id, { decision: "approve" });
+
+      const approved = await decide(admin, target.id, {
+        decision: "approve",
+      });
+
       expect(approved.status).toBe(200);
       expect(approved.body.image.status).toBe("approved");
-      expect(second).toBeTruthy();
 
       const visitor = await detail(request.agent(app), id);
+
       expect(visitor.images).toEqual([`/api/v1/auctions/${id}/images/2`]);
       expect(visitor.image).toBe(`/api/v1/auctions/${id}/images/2`);
+
       expect(
         (await request(app).get(`/api/v1/auctions/${id}/images/2`)).status,
       ).toBe(200);
+
       expect(
         (await request(app).get(`/api/v1/auctions/${id}/images/1`)).status,
       ).toBe(404);
@@ -272,27 +299,34 @@ describe.skipIf(!url)("image review", () => {
   describe("automatic decisions", () => {
     it("publishes at once when the AI approves", async () => {
       useModerator(aiSays("approved"));
+
       const seller = await signUp(
         "seller",
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const id = await seedAuction(seller.id);
+
       expect((await upload(seller.agent, id, png(1))).body.status).toBe(
         "approved",
       );
+
       expect((await detail(request.agent(app), id)).images).toHaveLength(1);
     });
 
     it("hides the image, tells the seller and lists it for the administrator when the AI rejects it", async () => {
       useModerator(aiSays("rejected"));
+
       const seller = await signUp(
         "seller",
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const admin = await signInAdmin();
       const id = await seedAuction(seller.id);
+
       expect((await upload(seller.agent, id, png(1))).body.status).toBe(
         "rejected",
       );
@@ -306,12 +340,15 @@ describe.skipIf(!url)("image review", () => {
     it("waits for the administrator when the AI is unsure or fails, even if unverified images would be approved", async () => {
       for (const ai of [aiSays("needs_review"), aiBroken]) {
         useModerator(ai, "approve");
+
         const seller = await signUp(
           "seller",
           "فروشنده نمونه",
           `seller${Math.random()}@example.com`,
         );
+
         const id = await seedAuction(seller.id);
+
         expect((await upload(seller.agent, id, png(1))).body.status).toBe(
           "pending",
         );
@@ -320,12 +357,15 @@ describe.skipIf(!url)("image review", () => {
 
     it("approves unverified images only when the fallback says so", async () => {
       useModerator(undefined, "approve");
+
       const seller = await signUp(
         "seller",
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const id = await seedAuction(seller.id);
+
       expect((await upload(seller.agent, id, png(1))).body.status).toBe(
         "approved",
       );
@@ -339,20 +379,26 @@ describe.skipIf(!url)("image review", () => {
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const admin = await signInAdmin();
       const id = await seedAuction(seller.id);
+
       await upload(seller.agent, id, png(1));
+
       const [item] = await queue(admin);
 
       const res = await decide(admin, item.id, {
         decision: "reject",
         reason: "نمایش سلاح در تصویر",
       });
+
       expect(res.status).toBe(200);
+
       expect(res.body.image).toMatchObject({
         status: "rejected",
         reason: "نمایش سلاح در تصویر",
       });
+
       expect((await notices(seller.id))[0].text).toContain(
         "نمایش سلاح در تصویر",
       );
@@ -361,6 +407,7 @@ describe.skipIf(!url)("image review", () => {
         .selectFrom("audit_log")
         .select(["action", "detail"])
         .executeTakeFirstOrThrow();
+
       expect(audit).toEqual({
         action: "image.reject",
         detail: "نمایش سلاح در تصویر",
@@ -373,20 +420,27 @@ describe.skipIf(!url)("image review", () => {
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const other = await signUp("seller", "فروشنده دیگر", "other@example.com");
+
       const admin = await signInAdmin();
       const first = await seedAuction(seller.id);
       const second = await seedAuction(other.id, "کالای دیگر");
+
       await upload(seller.agent, first, png(5));
+
       const [item] = await queue(admin);
+
       await decide(admin, item.id, {
         decision: "reject",
         reason: "نمایش سلاح در تصویر",
       });
 
       const again = await upload(other.agent, second, png(5));
+
       expect(again.status).toBe(422);
       expect(again.body.code).toBe("IMAGE_BLOCKED");
+
       expect(
         await db
           .selectFrom("auction_images")
@@ -403,44 +457,69 @@ describe.skipIf(!url)("image review", () => {
     it("hides copies of a rejected file that are already on other auctions", async () => {
       const a = await signUp("seller", "فروشنده یک", "a@example.com");
       const b = await signUp("seller", "فروشنده دو", "b@example.com");
+
       const admin = await signInAdmin();
       const first = await seedAuction(a.id);
       const second = await seedAuction(b.id, "کالای دیگر");
+
       await upload(a.agent, first, png(7));
       await upload(b.agent, second, png(7));
 
       const [item] = await queue(admin);
+
       await decide(admin, item.id, {
         decision: "reject",
         reason: "نمایش سلاح در تصویر",
       });
+
       expect(await queue(admin, "rejected")).toHaveLength(2);
     });
 
     it("lets an administrator override a rejection, which also lifts the block", async () => {
       useModerator(aiSays("rejected"));
+
       const seller = await signUp(
         "seller",
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const admin = await signInAdmin();
       const id = await seedAuction(seller.id);
+
       await upload(seller.agent, id, png(3));
+
       const [item] = await queue(admin, "rejected");
-      await decide(admin, item.id, {
+
+      // مدیر رد خودکار AI را تأیید می‌کند و hash وارد blocklist می‌شود.
+      const rejected = await decide(admin, item.id, {
         decision: "reject",
         reason: "تأیید رد خودکار",
       });
 
+      expect(rejected.status).toBe(200);
+      expect(rejected.body.image.status).toBe("rejected");
+
+      // تا وقتی تصویر در blocklist است، بارگذاری مجدد آن ممنوع است.
       expect((await upload(seller.agent, id, png(3))).status).toBe(422);
-      expect(
-        (await decide(admin, item.id, { decision: "approve" })).status,
-      ).toBe(200);
+
+      // مدیر می‌تواند تصمیم رد را تغییر دهد؛ این کار blocklist را نیز پاک می‌کند.
+      const approved = await decide(admin, item.id, {
+        decision: "approve",
+      });
+
+      expect(approved.status).toBe(200);
+      expect(approved.body.image.status).toBe("approved");
+
       expect((await detail(request.agent(app), id)).images).toHaveLength(1);
+
+      // پس از تأیید تصویر، بارگذاری همان فایل در مزایده‌ی دیگر مجاز است.
       useModerator();
+
       const again = await signUp("seller", "فروشنده سه", "again@example.com");
+
       const next = await seedAuction(again.id, "کالای سوم");
+
       expect((await upload(again.agent, next, png(3))).status).toBe(201);
     });
 
@@ -450,19 +529,27 @@ describe.skipIf(!url)("image review", () => {
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const admin = await signInAdmin();
       const id = await seedAuction(seller.id);
+
       await upload(seller.agent, id, png(1));
+
       const [item] = await queue(admin);
 
-      const noReason = await decide(admin, item.id, { decision: "reject" });
+      const noReason = await decide(admin, item.id, {
+        decision: "reject",
+      });
+
       expect(noReason.status).toBe(422);
       expect(noReason.body.fields).toHaveProperty("reason");
+
       expect((await decide(admin, 9999, { decision: "approve" })).status).toBe(
         404,
       );
 
       await decide(admin, item.id, { decision: "approve" });
+
       expect(
         (await decide(admin, item.id, { decision: "approve" })).status,
       ).toBe(409);
@@ -470,6 +557,7 @@ describe.skipIf(!url)("image review", () => {
       expect(
         (await decide(seller.agent, item.id, { decision: "approve" })).status,
       ).toBe(403);
+
       expect((await seller.agent.get("/api/v1/admin/images")).status).toBe(403);
       expect((await request(app).get("/api/v1/admin/images")).status).toBe(401);
     });
@@ -482,12 +570,19 @@ describe.skipIf(!url)("image review", () => {
         "فروشنده نمونه",
         "seller@example.com",
       );
+
       const buyer = await signUp("buyer", "علی رضایی", "ali@example.com");
       const id = await seedAuction(seller.id);
+
       await db
         .insertInto("bids")
-        .values({ auction_id: id, user_id: buyer.id, amount: 1_000_000 })
+        .values({
+          auction_id: id,
+          user_id: buyer.id,
+          amount: 1_000_000,
+        })
         .execute();
+
       await db
         .updateTable("auctions")
         .set({
@@ -497,6 +592,7 @@ describe.skipIf(!url)("image review", () => {
         })
         .where("id", "=", id)
         .execute();
+
       return { seller, buyer, id };
     };
 
@@ -507,13 +603,16 @@ describe.skipIf(!url)("image review", () => {
       const res = await admin
         .post(`/api/v1/admin/auctions/${id}/remove`)
         .send({ reason: "تصویر نامناسب" });
+
       expect(res.status).toBe(200);
       expect(res.body.auction.status).toBe("rejected");
 
       expect((await request(app).get(`/api/v1/auctions/${id}`)).status).toBe(
         404,
       );
+
       expect((await buyer.agent.get("/api/v1/me/bids")).body.items).toEqual([]);
+
       expect((await notices(seller.id))[0].text).toContain("تصویر نامناسب");
       expect((await notices(buyer.id))[0].text).toContain("مزایده");
 
@@ -521,6 +620,7 @@ describe.skipIf(!url)("image review", () => {
         .selectFrom("audit_log")
         .select(["action", "detail"])
         .executeTakeFirstOrThrow();
+
       expect(audit).toEqual({
         action: "auction.remove",
         detail: "تصویر نامناسب",
@@ -534,6 +634,7 @@ describe.skipIf(!url)("image review", () => {
       const missing = await admin
         .post(`/api/v1/admin/auctions/${id}/remove`)
         .send({});
+
       expect(missing.status).toBe(422);
       expect(missing.body.fields).toHaveProperty("reason");
 
@@ -544,6 +645,7 @@ describe.skipIf(!url)("image review", () => {
             .send({ reason: "نقض قوانین" })
         ).status,
       ).toBe(200);
+
       expect(
         (
           await admin
@@ -551,6 +653,7 @@ describe.skipIf(!url)("image review", () => {
             .send({ reason: "نقض قوانین" })
         ).status,
       ).toBe(409);
+
       expect(
         (
           await admin
@@ -558,6 +661,7 @@ describe.skipIf(!url)("image review", () => {
             .send({ reason: "نقض قوانین" })
         ).status,
       ).toBe(404);
+
       expect(
         (
           await seller.agent

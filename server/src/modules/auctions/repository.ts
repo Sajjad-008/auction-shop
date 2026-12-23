@@ -1,10 +1,12 @@
 import { sql } from "kysely";
 import type { Kysely } from "kysely";
+import { refreshCover } from "../../db/cover.js";
 import type {
   AuctionRow,
   AuctionStatus,
   CategoryRow,
   Database,
+  ImageReviewStatus,
 } from "../../db/types.js";
 
 export type AuctionWithCategory = AuctionRow & {
@@ -70,6 +72,28 @@ export interface ReviewPatch {
   endAt: Date | null;
 }
 
+export interface ImageInfo {
+  position: number;
+  review_status: ImageReviewStatus;
+}
+
+export interface NewImage {
+  contentType: string;
+  data: Buffer;
+  hash: string;
+  status: ImageReviewStatus;
+  reason: string | null;
+}
+
+export interface LivePatch {
+  description: string;
+  searchText: string;
+  title?: string;
+  categoryId?: number;
+  startPrice?: number;
+  bidStep?: number;
+}
+
 export interface AuctionsRepository {
   listCategories(): Promise<CategoryRow[]>;
   findCategoryBySlug(slug: string): Promise<CategoryRow | undefined>;
@@ -88,18 +112,25 @@ export interface AuctionsRepository {
 
   addImage(
     auctionId: number,
-    contentType: string,
-    data: Buffer,
+    image: NewImage,
     max: number,
   ): Promise<number | undefined>;
 
+  listImages(auctionId: number): Promise<ImageInfo[]>;
+
   removeImage(auctionId: number, position: number): Promise<boolean>;
-  countImages(auctionId: number): Promise<number>;
 
   findImage(
     auctionId: number,
     position: number,
-  ): Promise<{ contentType: string; data: Buffer } | undefined>;
+  ): Promise<
+    | {
+        contentType: string;
+        data: Buffer;
+        review_status: ImageReviewStatus;
+      }
+    | undefined
+  >;
 
   applyReview(id: number, patch: ReviewPatch): Promise<void>;
 
@@ -107,6 +138,17 @@ export interface AuctionsRepository {
     id: number,
     patch: Omit<NewAuctionRecord, "sellerId">,
   ): Promise<boolean>;
+
+  updateLive(id: number, patch: LivePatch, now: Date): Promise<boolean>;
+
+  adminRemove(
+    id: number,
+    reason: string,
+    adminId: number,
+    now: Date,
+  ): Promise<boolean>;
+
+  listBidderIds(auctionId: number): Promise<number[]>;
 }
 
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, "\\$&");
@@ -226,6 +268,7 @@ export const createAuctionsRepository = (
         .innerJoin("bids as b", "b.auction_id", "a.id")
         .where("b.user_id", "=", userId)
         .where("b.status", "=", "active")
+        .where("a.status", "=", "running")
         .groupBy(["a.id", "c.slug", "c.name"])
         .selectAll("a")
         .select(["c.slug as category_slug", "c.name as category_name"])
@@ -289,7 +332,8 @@ export const createAuctionsRepository = (
       await db.deleteFrom("auctions").where("id", "=", id).execute();
     },
 
-    addImage: (auctionId, contentType, data, max) =>
+    // قفل ردیف مزایده، تا دو بارگذاری هم‌زمان یک جایگاه نگیرند
+    addImage: (auctionId, image, max) =>
       db.transaction().execute(async (trx): Promise<number | undefined> => {
         await trx
           .selectFrom("auctions")
@@ -312,20 +356,27 @@ export const createAuctionsRepository = (
           .values({
             auction_id: auctionId,
             position: count + 1,
-            content_type: contentType,
-            data,
+            content_type: image.contentType,
+            data: image.data,
+            content_hash: image.hash,
+            review_status: image.status,
+            review_reason: image.reason,
           })
           .execute();
 
-        await trx
-          .updateTable("auctions")
-          .set({ has_image: true })
-          .where("id", "=", auctionId)
-          .execute();
-
+        await refreshCover(trx, auctionId);
         return count + 1;
       }),
 
+    listImages: (auctionId) =>
+      db
+        .selectFrom("auction_images")
+        .select(["position", "review_status"])
+        .where("auction_id", "=", auctionId)
+        .orderBy("position")
+        .execute(),
+
+    // بعد از حذف، شماره‌ی تصویرهای بعدی یکی کم می‌شود تا جایگاه‌ها پیوسته بمانند
     removeImage: (auctionId, position) =>
       db.transaction().execute(async (trx): Promise<boolean> => {
         await trx
@@ -350,44 +401,88 @@ export const createAuctionsRepository = (
           .where("position", ">", position)
           .execute();
 
-        const { n } = await trx
-          .selectFrom("auction_images")
-          .select(sql<number>`count(*)`.as("n"))
-          .where("auction_id", "=", auctionId)
-          .executeTakeFirstOrThrow();
-
-        if (Number(n) === 0) {
-          await trx
-            .updateTable("auctions")
-            .set({ has_image: false })
-            .where("id", "=", auctionId)
-            .execute();
-        }
-
+        await refreshCover(trx, auctionId);
         return true;
       }),
-
-    async countImages(auctionId) {
-      const { n } = await db
-        .selectFrom("auction_images")
-        .select(sql<number>`count(*)`.as("n"))
-        .where("auction_id", "=", auctionId)
-        .executeTakeFirstOrThrow();
-
-      return Number(n);
-    },
 
     async findImage(auctionId, position) {
       const row = await db
         .selectFrom("auction_images")
-        .select(["content_type", "data"])
+        .select(["content_type", "data", "review_status"])
         .where("auction_id", "=", auctionId)
         .where("position", "=", position)
         .executeTakeFirst();
 
       return row
-        ? { contentType: row.content_type, data: row.data }
+        ? {
+            contentType: row.content_type,
+            data: row.data,
+            review_status: row.review_status,
+          }
         : undefined;
+    },
+
+    // شرط در خود دستور است تا ویرایش هم‌زمان با پیشنهاد یا پایان مزایده تداخل نکند
+    async updateLive(id, patch, now) {
+      const touchesTerms =
+        patch.title !== undefined ||
+        patch.categoryId !== undefined ||
+        patch.startPrice !== undefined ||
+        patch.bidStep !== undefined;
+
+      let query = db
+        .updateTable("auctions")
+        .set({
+          description: patch.description,
+          search_text: patch.searchText,
+          edited_at: now,
+          ...(patch.title !== undefined ? { title: patch.title } : {}),
+          ...(patch.categoryId !== undefined
+            ? { category_id: patch.categoryId }
+            : {}),
+          ...(patch.startPrice !== undefined
+            ? { start_price: patch.startPrice }
+            : {}),
+          ...(patch.bidStep !== undefined ? { bid_step: patch.bidStep } : {}),
+        })
+        .where("id", "=", id)
+        .where("status", "=", "running")
+        .where("end_at", ">", now);
+
+      if (touchesTerms) {
+        query = query.where("bid_count", "=", 0);
+      }
+
+      const result = await query.executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+
+    async adminRemove(id, reason, adminId, now) {
+      const result = await db
+        .updateTable("auctions")
+        .set({
+          status: "rejected",
+          review_reason: reason,
+          reviewed_by: adminId,
+          reviewed_at: now,
+        })
+        .where("id", "=", id)
+        .where("status", "=", "running")
+        .executeTakeFirst();
+
+      return Number(result.numUpdatedRows) > 0;
+    },
+
+    async listBidderIds(auctionId) {
+      const rows = await db
+        .selectFrom("bids")
+        .select("user_id")
+        .distinct()
+        .where("auction_id", "=", auctionId)
+        .where("status", "=", "active")
+        .execute();
+
+      return rows.map((row) => row.user_id);
     },
 
     applyReview: async (id, patch) => {

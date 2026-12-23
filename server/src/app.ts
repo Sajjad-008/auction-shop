@@ -39,6 +39,10 @@ import { createAuditRouter } from "./modules/audit/router.js";
 import type { AuditService } from "./modules/audit/service.js";
 import { createUsersRouter } from "./modules/users/router.js";
 import type { UsersService } from "./modules/users/service.js";
+import { createImageReviewRouter } from "./modules/imagereview/router.js";
+import type { ImageReviewService } from "./modules/imagereview/service.js";
+import { createTermsRouter } from "./modules/moderation/termsRouter.js";
+import type { TermsService } from "./modules/moderation/termsService.js";
 
 export interface AppDeps {
   config: Config;
@@ -57,6 +61,8 @@ export interface AppDeps {
   notifications?: NotificationsService;
   users?: UsersService;
   audit?: AuditService;
+  moderationTerms?: TermsService;
+  imageReview?: ImageReviewService;
 }
 
 const DEFAULT_AUTH_LIMITS = { windowMs: 15 * 60 * 1000, limit: 20 };
@@ -79,6 +85,8 @@ export const createApp = ({
   notifications,
   users,
   audit,
+  moderationTerms,
+  imageReview,
 }: AppDeps): Express => {
   const app = express();
 
@@ -164,6 +172,17 @@ export const createApp = ({
 
     if (audit) {
       app.use("/api/v1", createAuditRouter({ service: audit, auth }));
+    }
+
+    if (moderationTerms) {
+      app.use("/api/v1", createTermsRouter({ service: moderationTerms, auth }));
+    }
+
+    if (imageReview) {
+      app.use(
+        "/api/v1",
+        createImageReviewRouter({ service: imageReview, auth }),
+      );
     }
   }
 

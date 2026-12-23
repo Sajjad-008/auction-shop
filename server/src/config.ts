@@ -28,6 +28,8 @@ const schema = z.object({
     .min(500)
     .max(30_000)
     .default(5000),
+  IMAGE_FALLBACK: z.enum(["review", "approve"]).default("review"),
+  AI_VISION_MODEL: z.string().min(1).optional(),
 });
 
 export type Config = z.infer<typeof schema>;

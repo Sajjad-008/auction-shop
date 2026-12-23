@@ -15,6 +15,9 @@ export type GatewayOutcome = "success" | "failure";
 
 export type TicketStatus = "open" | "answered" | "closed";
 
+export type ImageReviewStatus = "pending" | "approved" | "rejected";
+export type TermKind = "weapons" | "drugs" | "adult" | "illegal" | "weak";
+
 export interface UsersTable {
   id: Generated<number>;
   name: string;
@@ -66,6 +69,9 @@ export interface AuctionsTable {
   end_at: Date | null;
   round: Generated<number>;
   hidden_at: Date | null;
+  cover_position: number | null;
+  edited_at: Date | null;
+  ending_notified_round: Generated<number>;
 }
 
 export interface AuctionImagesTable {
@@ -74,6 +80,27 @@ export interface AuctionImagesTable {
   position: number;
   content_type: string;
   data: Buffer;
+  content_hash: string;
+  review_status: Generated<ImageReviewStatus>;
+  review_reason: string | null;
+  reviewed_by: number | null;
+  reviewed_at: Date | null;
+}
+
+export interface ImageBlocklistTable {
+  content_hash: string;
+  reason: string;
+  created_by: number | null;
+  created_at: Generated<Date>;
+}
+
+export interface ModerationTermsTable {
+  id: Generated<number>;
+  kind: TermKind;
+  term: string;
+  normalized: string;
+  created_by: number | null;
+  created_at: Generated<Date>;
 }
 
 export interface FavoritesTable {
@@ -170,6 +197,8 @@ export interface Database {
   categories: CategoriesTable;
   auctions: AuctionsTable;
   auction_images: AuctionImagesTable;
+  image_blocklist: ImageBlocklistTable;
+  moderation_terms: ModerationTermsTable;
   favorites: FavoritesTable;
   notifications: NotificationsTable;
   bids: BidsTable;

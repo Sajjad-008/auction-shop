@@ -10,13 +10,24 @@ import { createIdentityService } from "./modules/identity/service.js";
 
 import { createAuctionsRepository } from "./modules/auctions/repository.js";
 import { createAuctionsService } from "./modules/auctions/service.js";
+import { createEndingSoonJob } from "./modules/auctions/endingSoon.js";
 
 import { createCategoriesRepository } from "./modules/categories/repository.js";
 import { createCategoriesService } from "./modules/categories/service.js";
 
 import { createRuleBasedModerator } from "./modules/moderation/moderator.js";
 import { createHttpAiModerator } from "./modules/moderation/aiModerator.js";
+import {
+  createHttpVisionModerator,
+  createLayeredImageModerator,
+} from "./modules/moderation/imageModerator.js";
 import { createLayeredModerator } from "./modules/moderation/layered.js";
+import { createCachedRulesProvider } from "./modules/moderation/rulesProvider.js";
+import { createTermsRepository } from "./modules/moderation/termsRepository.js";
+import { createTermsService } from "./modules/moderation/termsService.js";
+
+import { createImageReviewRepository } from "./modules/imagereview/repository.js";
+import { createImageReviewService } from "./modules/imagereview/service.js";
 
 import { createBiddingRepository } from "./modules/bidding/repository.js";
 import { createBiddingService } from "./modules/bidding/service.js";
@@ -91,6 +102,13 @@ const start = (): void => {
 
   const identity = createIdentityService(createIdentityRepository(db));
 
+  const tickets = createTicketsService(createTicketsRepository(db), {
+    notifier,
+  });
+
+  const termsRepo = createTermsRepository(db);
+  const rulesProvider = createCachedRulesProvider(termsRepo);
+
   const ai =
     config.AI_MODERATION_URL && config.AI_MODERATION_MODEL
       ? createHttpAiModerator({
@@ -101,17 +119,58 @@ const start = (): void => {
         })
       : undefined;
 
-  const tickets = createTicketsService(createTicketsRepository(db), {
-    notifier,
+  const visionAi =
+    config.AI_MODERATION_URL && config.AI_VISION_MODEL
+      ? createHttpVisionModerator({
+          url: config.AI_MODERATION_URL,
+          apiKey: config.AI_MODERATION_KEY,
+          model: config.AI_VISION_MODEL,
+          timeoutMs: config.AI_MODERATION_TIMEOUT_MS,
+        })
+      : undefined;
+
+  const imageReviewRepo = createImageReviewRepository(db);
+
+  const imageModerator = createLayeredImageModerator({
+    isBlocked: (hash) => imageReviewRepo.isBlocked(hash),
+    ai: visionAi,
+    fallback: config.IMAGE_FALLBACK,
   });
 
-  logger.info("moderation_configured", { ai: ai !== undefined });
+  logger.info("moderation_configured", {
+    textAi: ai !== undefined,
+    imageAi: visionAi !== undefined,
+    imageFallback: config.IMAGE_FALLBACK,
+  });
+
+  if (config.IMAGE_FALLBACK === "approve" && !visionAi) {
+    logger.warn("images_unverified", {
+      message:
+        "Images are approved without any check. Do not use this in production.",
+    });
+  }
 
   const auctions = createAuctionsService(createAuctionsRepository(db), {
-    moderator: createLayeredModerator(createRuleBasedModerator(), ai),
+    moderator: createLayeredModerator(
+      createRuleBasedModerator(rulesProvider),
+      ai,
+    ),
+    imageModerator,
     notifier,
     auditor,
   });
+
+  const moderationTerms = createTermsService(termsRepo, {
+    provider: rulesProvider,
+    auditor,
+  });
+
+  const imageReview = createImageReviewService(imageReviewRepo, {
+    notifier,
+    auditor,
+  });
+
+  const endingSoon = createEndingSoonJob(db, notifier);
 
   const categories = createCategoriesService(createCategoriesRepository(db));
 
@@ -156,6 +215,8 @@ const start = (): void => {
     notifications: createNotificationsService(notificationsRepo),
     users: createUsersService(createUsersRepository(db), { auditor }),
     audit: createAuditService(auditRepo),
+    moderationTerms,
+    imageReview,
   });
 
   const server = app.listen(config.PORT, () => {
@@ -163,15 +224,16 @@ const start = (): void => {
   });
 
   const runSweep = (): void => {
-    settlements
-      .sweep()
-      .then((result) => {
-        if (Object.values(result).some((count) => count > 0)) {
-          logger.info("maintenance_sweep", result);
+    Promise.all([settlements.sweep(), endingSoon.run()])
+      .then(([result, notified]) => {
+        const summary = { ...result, notified };
+
+        if (Object.values(summary).some((count) => count > 0)) {
+          logger.info("maintenance_sweep", summary);
         }
       })
       .catch((error: unknown) => {
-        logger.warn("settlement_sweep_failed", {
+        logger.warn("maintenance_sweep_failed", {
           message: error instanceof Error ? error.message : "unknown",
         });
       });

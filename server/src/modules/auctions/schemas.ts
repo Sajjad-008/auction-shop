@@ -5,6 +5,7 @@ export { parseWith } from "../identity/schemas.js";
 export const DURATION_PRESETS: readonly number[] = [
   10, 60, 360, 1440, 4320, 10080,
 ];
+
 const MAX_MONEY = 999_999_999_999;
 
 const text = {
@@ -83,6 +84,14 @@ export const decisionSchema = z
       message: text.reason,
     },
   );
+
+export const removeSchema = z.object({
+  reason: z
+    .string({ message: text.reason })
+    .trim()
+    .min(3, { message: text.reason })
+    .max(300, { message: text.reason }),
+});
 
 export type CreateAuctionInput = z.infer<typeof createAuctionSchema>;
 export type ListQuery = z.infer<typeof listQuerySchema>;

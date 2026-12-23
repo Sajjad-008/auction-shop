@@ -1,6 +1,7 @@
 import { normalizeText } from "./normalize.js";
 import { defaultRules, kindLabels } from "./rules.js";
 import type { ModerationRules, ProhibitedKind } from "./rules.js";
+import type { RulesProvider } from "./rulesProvider.js";
 
 export type ModerationOutcome = "approved" | "rejected" | "needs_review";
 
@@ -24,9 +25,10 @@ const containsTerm = (paddedText: string, term: string): boolean => {
 };
 
 export const createRuleBasedModerator = (
-  rules: ModerationRules = defaultRules,
+  source: ModerationRules | RulesProvider = defaultRules,
 ): ContentModerator => ({
   async check({ title, description }) {
+    const rules = typeof source === "function" ? await source() : source;
     const text = ` ${normalizeText(`${title} ${description}`)} `;
 
     for (const kind of Object.keys(rules.strong) as ProhibitedKind[]) {

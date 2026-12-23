@@ -101,4 +101,32 @@ export const templates = {
     text: `به تیکت «${p.title}» پاسخ داده شد.`,
     link: `/support/${p.ticketId}`,
   }),
+  endingSoon: (p: { auctionId: number; title: string }): Template => ({
+    type: "ending",
+    title: "مزایده در آستانه‌ی پایان است",
+    text: `کمتر از ۲ ساعت تا پایان «${p.title}» مانده است.`,
+    link: `/auction/${p.auctionId}`,
+  }),
+  imageRejected: (p: {
+    auctionId: number;
+    title: string;
+    reason: string | null;
+  }): Template => ({
+    type: "system",
+    title: "تصویر مزایده رد شد",
+    text: `یکی از تصویرهای «${p.title}» پذیرفته نشد و نمایش داده نمی‌شود.${p.reason ? ` دلیل: ${p.reason}` : ""}`,
+    link: `/seller/edit/${p.auctionId}`,
+  }),
+  auctionRemoved: (p: { title: string; reason: string }): Template => ({
+    type: "system",
+    title: "مزایده‌ی شما برداشته شد",
+    text: `«${p.title}» توسط مدیر برداشته شد. دلیل: ${p.reason}`,
+    link: "/seller/auctions",
+  }),
+  auctionCancelled: (p: { title: string }): Template => ({
+    type: "system",
+    title: "مزایده لغو شد",
+    text: `مزایده‌ی «${p.title}» که در آن پیشنهاد داده بودید، به‌دلیل نقض قوانین برداشته شد.`,
+    link: "/my-bids",
+  }),
 };

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import dotenv from "dotenv";
@@ -213,6 +214,8 @@ const run = async (): Promise<number> => {
               position,
               content_type: "image/jpeg",
               data,
+              content_hash: createHash("sha256").update(data).digest("hex"),
+              review_status: "approved",
             })
             .execute();
         } catch {
@@ -225,7 +228,7 @@ const run = async (): Promise<number> => {
       if (position > 0) {
         await db
           .updateTable("auctions")
-          .set({ has_image: true })
+          .set({ has_image: true, cover_position: 1 })
           .where("id", "=", auction.id)
           .execute();
       }
