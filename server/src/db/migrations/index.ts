@@ -13,6 +13,7 @@ import * as supportTickets from "./20261226_010_support_tickets.js";
 import * as multipleAuctionImages from "./20261226_011_multiple_auction_images.js";
 import * as favoritesAndNotifications from "./20261226_012_favorites_and_notifications.js";
 import * as auditLog from "./20261227_013_audit_log.js";
+import * as imageReviewTermsEditing from "./20261227_014_image_review_terms_editing.js";
 
 export const migrations: MigrationRecord = {
   "20261208_001_create_users": createUsers,
@@ -28,4 +29,5 @@ export const migrations: MigrationRecord = {
   "20261226_011_multiple_auction_images": multipleAuctionImages,
   "20261226_012_favorites_and_notifications": favoritesAndNotifications,
   "20261227_013_audit_log": auditLog,
+  "20261227_014_image_review_terms_editing": imageReviewTermsEditing,
 };

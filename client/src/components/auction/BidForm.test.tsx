@@ -28,6 +28,8 @@ const detail = (overrides: Partial<AuctionDetail> = {}): AuctionDetail => ({
   myStatus: null,
   bids: [],
   images: [],
+  imageStatuses: [],
+  editedAt: null,
   ...overrides,
 });
 
@@ -81,21 +83,26 @@ beforeEach(() => {
 describe("BidForm for other visitors", () => {
   it("asks a guest to log in instead of showing the form", () => {
     renderForm(null);
+
     expect(screen.getByRole("link", { name: /ورود/ })).toHaveAttribute(
       "href",
       "/login",
     );
+
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("explains that only buyers can bid", () => {
     renderForm(userWith("seller"));
+
     expect(screen.getByText(/تنها حساب خریدار/)).toBeInTheDocument();
+
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("disables the form for an ended auction", () => {
     renderForm(userWith("buyer"), detail({ endAt: anHourAgo() }));
+
     expect(
       screen.getByRole("button", { name: /مزایده پایان یافته/ }),
     ).toBeDisabled();
@@ -108,15 +115,18 @@ describe("BidForm for a buyer", () => {
     const { onPlaced } = renderForm(userWith("buyer"));
 
     const user = await typeAmount("1000000");
+
     await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
     await user.click(screen.getByRole("button", { name: /تأیید/ }));
 
     await waitFor(() => expect(onPlaced).toHaveBeenCalled());
+
     expect(placeBid).toHaveBeenCalledWith(
       5,
       1_000_000,
       expect.stringMatching(KEY_PATTERN),
     );
+
     expect(screen.getByRole("status")).toHaveTextContent(/ثبت شد/);
   });
 
@@ -128,9 +138,11 @@ describe("BidForm for a buyer", () => {
         "تا پرداخت جریمه‌ی عدم پرداخت، امکان ثبت پیشنهاد وجود ندارد.",
       ),
     );
+
     renderForm(userWith("buyer"));
 
     const user = await typeAmount("1000000");
+
     await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
     await user.click(screen.getByRole("button", { name: /تأیید/ }));
 
@@ -142,7 +154,9 @@ describe("BidForm for a buyer", () => {
 
   it("does not call the server for an amount below the minimum", async () => {
     renderForm(userWith("buyer"));
+
     const user = await typeAmount("500000");
+
     await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(/حداقل/);
@@ -161,16 +175,20 @@ describe("BidForm for a buyer", () => {
         },
       ),
     );
+
     const { onPlaced } = renderForm(userWith("buyer"));
 
     const user = await typeAmount("1000000");
+
     await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
     await user.click(screen.getByRole("button", { name: /تأیید/ }));
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(/حداقل مبلغ پیشنهاد/),
     );
+
     expect(onPlaced).toHaveBeenCalled();
+
     expect(
       screen.queryByRole("button", { name: /تأیید/ }),
     ).not.toBeInTheDocument();
@@ -182,19 +200,24 @@ describe("BidForm for a buyer", () => {
         new ApiError(0, "NETWORK_ERROR", "ارتباط با سرور برقرار نشد."),
       )
       .mockResolvedValueOnce(receipt);
+
     renderForm(userWith("buyer"));
 
     const user = await typeAmount("1000000");
+
     await user.click(screen.getByRole("button", { name: /ثبت پیشنهاد/ }));
     await user.click(screen.getByRole("button", { name: /تأیید/ }));
+
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(/ارتباط/),
     );
 
     await user.click(screen.getByRole("button", { name: /تأیید/ }));
+
     await waitFor(() => expect(placeBid).toHaveBeenCalledTimes(2));
 
     const calls = vi.mocked(placeBid).mock.calls;
+
     expect(calls[0][2]).toBe(calls[1][2]);
   });
 });

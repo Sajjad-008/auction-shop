@@ -6,6 +6,7 @@ interface Props {
   value: string;
   onChange: (slug: string) => void;
   invalid?: boolean;
+  disabled?: boolean;
 }
 
 export default function CategoryPicker({
@@ -13,6 +14,7 @@ export default function CategoryPicker({
   value,
   onChange,
   invalid = false,
+  disabled = false,
 }: Props) {
   const { categories } = useCategories();
   const options = leafOptions(categories);
@@ -21,6 +23,7 @@ export default function CategoryPicker({
     <select
       id={id}
       value={value}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
       className={`w-full rounded-xl border bg-bg px-4 py-3 outline-none focus:border-primary ${
         invalid ? "border-danger" : "border-line"

@@ -18,6 +18,8 @@ import {
   Scale,
   Users,
   ScrollText,
+  Image as ImageIcon,
+  ShieldAlert,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -155,6 +157,20 @@ export default function Sidebar({
               end
               icon={ShieldCheck}
               label="بررسی مزایده‌ها"
+              onClick={onClose}
+            />
+
+            <Item
+              to="/admin/images"
+              icon={ImageIcon}
+              label="بررسی تصویرها"
+              onClick={onClose}
+            />
+
+            <Item
+              to="/admin/moderation"
+              icon={ShieldAlert}
+              label="عبارت‌های ممنوع"
               onClick={onClose}
             />
 

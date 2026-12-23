@@ -166,4 +166,15 @@ describe("ImageGalleryUpload", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText("تصویر اصلی")).toBeInTheDocument();
   });
+  it("marks images that are waiting for review or were rejected", () => {
+    render(
+      <ImageGalleryUpload
+        id="images"
+        images={["d1", "d2"]}
+        onChange={vi.fn()}
+        badges={{ d2: "در انتظار بررسی" }}
+      />,
+    );
+    expect(screen.getByText("در انتظار بررسی")).toBeInTheDocument();
+  });
 });

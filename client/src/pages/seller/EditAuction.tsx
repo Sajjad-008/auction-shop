@@ -5,6 +5,7 @@ import AuctionForm from "../../components/seller/AuctionForm";
 import { ErrorBlock, Loading } from "../../components/ui/StatusBlocks";
 import useApi from "../../hooks/useApi";
 import { useCategories } from "../../hooks/useCategories";
+import { isEnded } from "../../utils/auction";
 import { leafOptions } from "../../utils/categoryTree";
 
 function Notice({ text }: { text: string }) {
@@ -41,16 +42,25 @@ export default function EditAuction() {
     );
   }
   if (!data.isOwner) return <Notice text="این مزایده یافت نشد." />;
-  if (data.status !== "rejected")
-    return <Notice text="فقط مزایده‌ی ردشده قابل ویرایش است." />;
 
+  const rejected = data.status === "rejected";
+  const running = data.status === "running";
+
+  if (!rejected && !running)
+    return <Notice text="این مزایده در انتظار بررسی است و قابل ویرایش نیست." />;
+  if (running && isEnded(data))
+    return <Notice text="مزایده‌ی پایان‌یافته قابل ویرایش نیست." />;
+  if (running && data.archived)
+    return <Notice text="این مزایده بایگانی شده و قابل ویرایش نیست." />;
+
+  // اگر دسته‌ی قبلی دیگر قابل انتخاب نیست (مثلاً دسته‌ی اصلی بوده)، فروشنده باید دوباره انتخاب کند
   const stillValid = leafOptions(categories).some(
     (o) => o.slug === data.category,
   );
 
   return (
     <div className="space-y-4">
-      {data.reviewReason && (
+      {rejected && data.reviewReason && (
         <p
           role="status"
           className="rounded-xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
@@ -61,7 +71,9 @@ export default function EditAuction() {
       <AuctionForm
         key={data.id}
         mode="edit"
+        kind={running ? "live" : "resubmit"}
         auctionId={data.id}
+        bidCount={data.bidCount}
         initialValues={{
           title: data.title,
           category: stillValid ? data.category : "",
@@ -71,6 +83,7 @@ export default function EditAuction() {
           duration: data.durationMinutes,
         }}
         initialImages={data.images}
+        initialImageStatuses={data.imageStatuses}
       />
     </div>
   );

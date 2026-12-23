@@ -9,6 +9,26 @@ export interface User {
 export type AuctionStatus = "pending_review" | "rejected" | "running";
 export type MyStatus = "leading" | "outbid" | "won" | "lost";
 
+export type ImageReviewStatus = "pending" | "approved" | "rejected";
+export type TermKind = "weapons" | "drugs" | "adult" | "illegal" | "weak";
+
+export interface AdminImage {
+  id: number;
+  auctionId: number;
+  auctionTitle: string;
+  sellerName: string;
+  position: number;
+  status: ImageReviewStatus;
+  reason: string | null;
+  url: string;
+}
+
+export interface ModerationTerm {
+  id: number;
+  kind: TermKind;
+  term: string;
+}
+
 export interface Auction {
   id: number;
   title: string;
@@ -42,6 +62,8 @@ export interface AuctionDetail extends Auction {
   myStatus: MyStatus | null;
   bids: Bid[];
   images: string[];
+  imageStatuses: ImageReviewStatus[];
+  editedAt: string | null;
 }
 
 export interface MyBidItem extends Omit<Auction, "status"> {

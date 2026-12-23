@@ -15,8 +15,9 @@ import { useCategories } from "../../hooks/useCategories";
 import { toEnglishDigits } from "../../utils/auction";
 import { leafOptions } from "../../utils/categoryTree";
 import { dataUrlToBlob } from "../../utils/image";
+import { summarizeImageStatuses } from "../../utils/imageNotice";
 import { isServerImage, planImageChanges } from "../../utils/imagePlan";
-import type { Auction } from "../../types";
+import type { Auction, ImageReviewStatus } from "../../types";
 
 export interface AuctionFormValues {
   title: string;
@@ -29,9 +30,12 @@ export interface AuctionFormValues {
 
 interface Props {
   mode: "create" | "edit";
+  kind?: "resubmit" | "live";
   auctionId?: number;
+  bidCount?: number;
   initialValues?: AuctionFormValues;
   initialImages?: string[];
+  initialImageStatuses?: ImageReviewStatus[];
 }
 
 const durations = [
@@ -46,7 +50,7 @@ const durations = [
 const MAX_MONEY = 999_999_999_999;
 const GENERIC_ERROR = "خطایی رخ داد. لطفاً دوباره تلاش کنید.";
 const inputClass =
-  "w-full rounded-xl border bg-bg px-4 py-3 outline-none focus:border-primary";
+  "w-full rounded-xl border bg-bg px-4 py-3 outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60";
 const emptyValues: AuctionFormValues = {
   title: "",
   category: "",
@@ -54,6 +58,12 @@ const emptyValues: AuctionFormValues = {
   startPrice: "",
   bidStep: "",
   duration: 1440,
+};
+
+const badgeLabels: Record<ImageReviewStatus, string | undefined> = {
+  pending: "در انتظار بررسی",
+  rejected: "رد شده",
+  approved: undefined,
 };
 
 const validate = (v: AuctionFormValues): Record<string, string> => {
@@ -82,9 +92,12 @@ const validate = (v: AuctionFormValues): Record<string, string> => {
 
 export default function AuctionForm({
   mode,
+  kind = "resubmit",
   auctionId,
+  bidCount = 0,
   initialValues = emptyValues,
   initialImages = [],
+  initialImageStatuses = [],
 }: Props) {
   const navigate = useNavigate();
   const { categories, reload: reloadCategories } = useCategories();
@@ -95,6 +108,15 @@ export default function AuctionForm({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [serverFields, setServerFields] = useState<Record<string, string>>({});
+
+  const live = mode === "edit" && kind === "live";
+  const lockTerms = live && bidCount > 0;
+
+  const badges: Record<string, string> = {};
+  initialImages.forEach((src, index) => {
+    const label = badgeLabels[initialImageStatuses[index] ?? "approved"];
+    if (label) badges[src] = label;
+  });
 
   const errors = validate(values);
   const fieldError = (name: string): string | undefined =>
@@ -147,6 +169,7 @@ export default function AuctionForm({
       // تصویرهای حذف‌شده از بالاترین جایگاه پاک می‌شوند و بعد تصویرهای تازه بارگذاری می‌شوند
       const plan = planImageChanges(initialImages, images);
       let failed = 0;
+      const results: ImageReviewStatus[] = [];
       for (const position of plan.remove) {
         try {
           await deleteAuctionImage(saved.id, position);
@@ -156,24 +179,28 @@ export default function AuctionForm({
       }
       for (const image of plan.upload) {
         try {
-          await addAuctionImage(saved.id, dataUrlToBlob(image));
+          results.push(
+            (await addAuctionImage(saved.id, dataUrlToBlob(image))).status,
+          );
         } catch {
           failed += 1;
         }
       }
       reloadCategories();
 
-      const outcome =
-        saved.status === "running"
+      const outcome = live
+        ? `تغییرات مزایده‌ی «${saved.title}» ذخیره شد.`
+        : saved.status === "running"
           ? `مزایده‌ی «${saved.title}» منتشر شد.`
           : saved.status === "pending_review"
             ? `مزایده‌ی «${saved.title}» برای بررسی مدیر ارسال شد.`
             : `مزایده‌ی «${saved.title}» رد شد؛ دلیل را در همین فهرست ببینید.`;
-      const notice =
-        failed > 0
-          ? `${outcome} تغییر ${failed.toLocaleString("fa-IR")} تصویر انجام نشد.`
-          : outcome;
-      navigate("/seller/auctions", { state: { notice } });
+      const parts = [outcome, summarizeImageStatuses(results)];
+      if (failed > 0)
+        parts.push(`تغییر ${failed.toLocaleString("fa-IR")} تصویر انجام نشد.`);
+      navigate("/seller/auctions", {
+        state: { notice: parts.filter(Boolean).join(" ") },
+      });
     } catch (error) {
       if (error instanceof ApiError && error.fields)
         setServerFields(error.fields);
@@ -220,10 +247,17 @@ export default function AuctionForm({
         noValidate
         className="space-y-4 rounded-2xl border border-line bg-surface p-5"
       >
-        {mode === "edit" && (
+        {mode === "edit" && !live && (
           <p className="rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary">
             پس از ارسال دوباره، مزایده دوباره بررسی می‌شود و در صورت تأیید،
             شمارش زمان از همان لحظه شروع می‌شود.
+          </p>
+        )}
+        {live && (
+          <p className="rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary">
+            تغییرات بلافاصله اعمال می‌شود، اما متن جدید دوباره بررسی می‌شود. مدت
+            و زمان پایان مزایده تغییر نمی‌کند.
+            {lockTerms && " چون پیشنهاد ثبت شده، فقط توضیحات قابل ویرایش است."}
           </p>
         )}
 
@@ -234,6 +268,7 @@ export default function AuctionForm({
           <input
             id="title"
             value={values.title}
+            disabled={lockTerms}
             onChange={handleText("title")}
             className={`${inputClass} ${border("title")}`}
           />
@@ -247,6 +282,7 @@ export default function AuctionForm({
           <CategoryPicker
             id="category"
             value={values.category}
+            disabled={lockTerms}
             onChange={(slug) => setField("category", slug)}
             invalid={Boolean(fieldError("category"))}
           />
@@ -275,6 +311,7 @@ export default function AuctionForm({
             <input
               id="startPrice"
               inputMode="numeric"
+              disabled={lockTerms}
               value={showMoney(values.startPrice)}
               onChange={handleMoney("startPrice")}
               className={`${inputClass} ${border("startPrice")}`}
@@ -288,6 +325,7 @@ export default function AuctionForm({
             <input
               id="bidStep"
               inputMode="numeric"
+              disabled={lockTerms}
               value={showMoney(values.bidStep)}
               onChange={handleMoney("bidStep")}
               className={`${inputClass} ${border("bidStep")}`}
@@ -303,6 +341,7 @@ export default function AuctionForm({
           <select
             id="duration"
             value={values.duration}
+            disabled={live}
             onChange={(e) => setField("duration", Number(e.target.value))}
             className={`${inputClass} border-line`}
           >
@@ -322,6 +361,7 @@ export default function AuctionForm({
           images={images}
           onChange={setImages}
           allowCover={!images.some(isServerImage)}
+          badges={badges}
         />
 
         {formError && (
@@ -341,9 +381,11 @@ export default function AuctionForm({
         >
           {submitting
             ? "در حال ثبت..."
-            : mode === "edit"
-              ? "ذخیره و ارسال دوباره برای بررسی"
-              : "ثبت مزایده"}
+            : live
+              ? "ذخیره‌ی تغییرات"
+              : mode === "edit"
+                ? "ذخیره و ارسال دوباره برای بررسی"
+                : "ثبت مزایده"}
         </button>
       </form>
 

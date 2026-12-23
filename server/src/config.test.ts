@@ -113,4 +113,15 @@ describe("loadDatabaseConfig", () => {
       /COOKIE_SECURE/,
     );
   });
+  it("reviews images by hand unless told otherwise, and reads the optional vision model", () => {
+    const config = loadConfig(valid);
+    expect(config.IMAGE_FALLBACK).toBe("review");
+    expect(config.AI_VISION_MODEL).toBeUndefined();
+    expect(
+      loadConfig({ ...valid, IMAGE_FALLBACK: "approve" }).IMAGE_FALLBACK,
+    ).toBe("approve");
+    expect(() =>
+      loadConfig({ ...valid, IMAGE_FALLBACK: "maybe" }),
+    ).toThrowError(/IMAGE_FALLBACK/);
+  });
 });

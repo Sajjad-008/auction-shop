@@ -30,6 +30,8 @@ import AdminPenalties from "./pages/admin/AdminPenalties";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminAudit from "./pages/admin/AdminAudit";
 import AdminUsers from "./pages/admin/AdminUsers";
+import AdminImages from "./pages/admin/AdminImages";
+import AdminModeration from "./pages/admin/AdminModeration";
 
 import Penalties from "./pages/Penalties";
 import PaymentGateway from "./pages/PaymentGateway";
@@ -338,6 +340,26 @@ export default function App() {
           element={
             <RoleGuard role="admin">
               <AdminAudit />
+            </RoleGuard>
+          }
+        />
+
+        {/* مسیر مدیریت تصاویر */}
+        <Route
+          path="/admin/images"
+          element={
+            <RoleGuard role="admin">
+              <AdminImages />
+            </RoleGuard>
+          }
+        />
+
+        {/* مسیر مدیریت کلمات نظارتی */}
+        <Route
+          path="/admin/moderation"
+          element={
+            <RoleGuard role="admin">
+              <AdminModeration />
             </RoleGuard>
           }
         />

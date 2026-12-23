@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import EditAuction from "../../pages/seller/EditAuction";
+import EditAuction from "./EditAuction";
 import { getAuction } from "../../api/auctions";
 import { ApiError } from "../../api/client";
 import { CategoriesProvider } from "../../hooks/useCategories";
-import { makeAuction } from "../../test/fixtures";
+import { makeAuction, minutesFromNow, NOW } from "../../test/fixtures";
 import { sampleCategories } from "../../test/categories";
 import type { AuctionDetail } from "../../types";
 
@@ -36,6 +36,8 @@ const detail = (overrides: Partial<AuctionDetail> = {}): AuctionDetail => ({
   myStatus: null,
   durationMinutes: 360,
   images: ["/api/v1/auctions/9/images/1"],
+  imageStatuses: ["approved"],
+  editedAt: null,
   bids: [],
   ...overrides,
 });
@@ -54,7 +56,13 @@ const renderPage = () =>
   );
 
 beforeEach(() => {
+  vi.spyOn(Date, "now").mockReturnValue(NOW.getTime());
+
   vi.mocked(getAuction).mockReset().mockResolvedValue(detail());
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("EditAuction", () => {
@@ -80,14 +88,52 @@ describe("EditAuction", () => {
     expect(await screen.findByLabelText("دسته‌بندی")).toHaveValue("");
   });
 
-  it("refuses auctions that are not rejected", async () => {
-    vi.mocked(getAuction).mockResolvedValue(detail({ status: "running" }));
+  it("refuses an auction that waits for review", async () => {
+    vi.mocked(getAuction).mockResolvedValue(
+      detail({ status: "pending_review" }),
+    );
 
     renderPage();
 
-    expect(await screen.findByText(/فقط مزایده‌ی ردشده/)).toBeInTheDocument();
+    expect(await screen.findByText(/قابل ویرایش نیست/)).toBeInTheDocument();
 
     expect(screen.queryByLabelText("عنوان مزایده")).not.toBeInTheDocument();
+  });
+
+  it("refuses an auction that has ended", async () => {
+    vi.mocked(getAuction).mockResolvedValue(
+      detail({
+        status: "running",
+        endAt: minutesFromNow(-5),
+      }),
+    );
+
+    renderPage();
+
+    expect(
+      await screen.findByText(/پایان‌یافته قابل ویرایش نیست/),
+    ).toBeInTheDocument();
+  });
+
+  it("opens a running auction for editing with the schedule locked", async () => {
+    vi.mocked(getAuction).mockResolvedValue(
+      detail({
+        status: "running",
+        endAt: minutesFromNow(60),
+        reviewReason: null,
+        category: "phones",
+      }),
+    );
+
+    renderPage();
+
+    expect(await screen.findByLabelText("عنوان مزایده")).toHaveValue(
+      "ساعت ردشده",
+    );
+
+    expect(screen.getByLabelText("مدت مزایده")).toBeDisabled();
+
+    expect(screen.queryByText(/دلیل رد قبلی/)).not.toBeInTheDocument();
   });
 
   it("treats someone else's auction and missing auctions as not found", async () => {

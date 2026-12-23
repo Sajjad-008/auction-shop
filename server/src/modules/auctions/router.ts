@@ -7,6 +7,7 @@ import {
   decisionSchema,
   listQuerySchema,
   parseWith,
+  removeSchema,
 } from "./schemas.js";
 import type { AuctionsService } from "./service.js";
 
@@ -194,6 +195,23 @@ export const createAdminAuctionsRouter = ({ service, auth }: Deps) => {
           parseId(req.params.id),
           getUser(res)!,
           input,
+        ),
+      });
+    },
+  );
+
+  // حذف مدیریتی مزایده فعال
+  router.post(
+    "/auctions/:id/remove",
+    auth.requireRole("admin"),
+    async (req, res) => {
+      const { reason } = parseWith(removeSchema, req.body);
+
+      res.json({
+        auction: await service.adminRemove(
+          parseId(req.params.id),
+          getUser(res)!,
+          reason,
         ),
       });
     },
