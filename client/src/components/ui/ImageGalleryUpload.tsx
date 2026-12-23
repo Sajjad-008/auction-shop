@@ -12,6 +12,7 @@ interface Props {
   max?: number;
   label?: string;
   allowCover?: boolean;
+  badges?: Record<string, string>;
 }
 
 export default function ImageGalleryUpload({
@@ -21,6 +22,7 @@ export default function ImageGalleryUpload({
   max = 6,
   label = "تصاویر کالا",
   allowCover = true,
+  badges,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -88,6 +90,12 @@ export default function ImageGalleryUpload({
                 alt={`پیش‌نمایش تصویر ${number(index + 1)}`}
                 className="aspect-square w-full rounded-xl border border-line object-cover"
               />
+
+              {badges?.[src] && (
+                <span className="absolute bottom-1 end-1 rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-medium text-muted">
+                  {badges[src]}
+                </span>
+              )}
 
               {index === 0 && (
                 <span className="absolute start-1 top-1 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-white">

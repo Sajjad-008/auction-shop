@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import EditAuction from "./EditAuction";
 import { getAuction } from "../../api/auctions";
 import { ApiError } from "../../api/client";
 import { CategoriesProvider } from "../../hooks/useCategories";
-import { makeAuction, minutesFromNow } from "../../test/fixtures";
+import { makeAuction, minutesFromNow, NOW } from "../../test/fixtures";
 import { sampleCategories } from "../../test/categories";
 import type { AuctionDetail } from "../../types";
 
@@ -56,7 +56,13 @@ const renderPage = () =>
   );
 
 beforeEach(() => {
+  vi.spyOn(Date, "now").mockReturnValue(NOW.getTime());
+
   vi.mocked(getAuction).mockReset().mockResolvedValue(detail());
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("EditAuction", () => {

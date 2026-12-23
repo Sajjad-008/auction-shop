@@ -42,6 +42,8 @@ export default function Layout({
   else if (pathname === "/admin/penalties") title = "جریمه‌ها و حساب‌ها";
   else if (pathname === "/admin/users") title = "مدیریت کاربران";
   else if (pathname === "/admin/audit") title = "گزارش ممیزی";
+  else if (pathname === "/admin/images") title = "بررسی تصویرها";
+  else if (pathname === "/admin/moderation") title = "عبارت‌های ممنوع";
   else if (pathname.startsWith("/admin")) title = "پنل مدیریت";
   else if (pathname === "/active") title = "مزایده‌های فعال";
   else if (pathname === "/my-bids") title = "پیشنهادهای من";

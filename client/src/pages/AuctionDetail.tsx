@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { getAuction } from "../api/auctions";
 import { ApiError } from "../api/client";
 import AuctionGallery from "../components/auction/AuctionGallery";
+import ImageReviewNotice from "../components/auction/ImageReviewNotice";
 import BidForm from "../components/auction/BidForm";
 import BidHistory from "../components/auction/BidHistory";
 import CountdownTimer from "../components/auction/CountdownTimer";
@@ -109,8 +110,14 @@ export default function AuctionDetail() {
       <section className="h-fit space-y-4 rounded-2xl border border-line bg-surface p-5">
         <AuctionGallery images={data.images} title={data.title} />
 
+        {data.isOwner && <ImageReviewNotice statuses={data.imageStatuses} />}
+
         <div className="flex items-start justify-between gap-3">
-          <h1 className="text-xl font-bold">{data.title}</h1>
+          <div>
+            <h1 className="text-xl font-bold">{data.title}</h1>
+            {data.editedAt && <p className="text-xs text-muted">ویرایش‌شده</p>}
+          </div>
+
           <FavoriteButton
             auctionId={data.id}
             className="shrink-0 rounded-full border border-line p-2"

@@ -2,6 +2,7 @@ import { apiFetch } from "./client";
 import type {
   Auction,
   AuctionDetail,
+  ImageReviewStatus,
   MyBidItem,
   NewAuctionInput,
   PendingAuction,
@@ -98,10 +99,13 @@ export const deleteAuction = (id: number) =>
   apiFetch<void>(`/auctions/${id}`, { method: "DELETE" });
 
 export const addAuctionImage = (id: number, image: Blob) =>
-  apiFetch<{ position: number }>(`/auctions/${id}/images`, {
-    method: "POST",
-    rawBody: image,
-  });
+  apiFetch<{ position: number; status: ImageReviewStatus }>(
+    `/auctions/${id}/images`,
+    {
+      method: "POST",
+      rawBody: image,
+    },
+  );
 
 export const deleteAuctionImage = (id: number, position: number) =>
   apiFetch<void>(`/auctions/${id}/images/${position}`, {
