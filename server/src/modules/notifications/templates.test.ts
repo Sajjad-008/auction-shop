@@ -17,6 +17,14 @@ const samples = [
   templates.reviewPending({ title: "ساعت مچی" }),
   templates.reviewRejected({ title: "ساعت مچی", reason: "مغایر با قوانین" }),
   templates.supportReply({ ticketId: 3, title: "مشکل ورود" }),
+  templates.endingSoon({ auctionId: 5, title: "ساعت مچی" }),
+  templates.imageRejected({
+    auctionId: 5,
+    title: "ساعت مچی",
+    reason: "محتوای نامناسب",
+  }),
+  templates.auctionRemoved({ title: "ساعت مچی", reason: "نقض قوانین سایت" }),
+  templates.auctionCancelled({ title: "ساعت مچی" }),
 ];
 
 describe("notification templates", () => {
@@ -57,6 +65,14 @@ describe("notification templates", () => {
       type: "support",
       link: "/support/3",
     });
+    expect(templates.endingSoon({ auctionId: 5, title: "x" })).toMatchObject({
+      type: "ending",
+      link: "/auction/5",
+    });
+    expect(
+      templates.imageRejected({ auctionId: 5, title: "x", reason: null }).link,
+    ).toBe("/seller/edit/5");
+    expect(templates.auctionCancelled({ title: "x" }).link).toBe("/my-bids");
   });
 
   it("show the reason of a rejection and mention the re-opening only when it happened", () => {
