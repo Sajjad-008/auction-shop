@@ -3,6 +3,7 @@ import { AppError, messages } from "../../errors.js";
 import { noopAuditor } from "../audit/auditor.js";
 import type { Auditor } from "../audit/auditor.js";
 import { selectability } from "../categories/tree.js";
+import { can } from "../identity/access.js";
 import type { PublicUser } from "../identity/service.js";
 import { hashImage, reviewAllImages } from "../moderation/imageModerator.js";
 import type { ImageModerator } from "../moderation/imageModerator.js";
@@ -104,7 +105,7 @@ export const createAuctionsService = (
     if (!viewer) return false;
     return (
       viewer.id === a.seller_id ||
-      viewer.role === "admin" ||
+      can(viewer, "auctions.review") ||
       (a.status === "running" && viewer.id === a.highest_bidder_id)
     );
   };
@@ -308,7 +309,7 @@ export const createAuctionsService = (
         repo.listImages(id),
       ]);
       const isOwner = viewer?.id === a.seller_id;
-      const privileged = isOwner || viewer?.role === "admin";
+      const privileged = isOwner || can(viewer, "auctions.review");
       // تصویر غیرتأییدشده فقط برای فروشنده و مدیر دیده می‌شود
       const shown = privileged
         ? images
@@ -350,8 +351,8 @@ export const createAuctionsService = (
       if (!image) throw imageNotFound();
 
       const privileged =
-        viewer !== undefined &&
-        (viewer.role === "admin" || viewer.id === a.seller_id);
+        can(viewer, "auctions.review") ||
+        (viewer !== undefined && viewer.id === a.seller_id);
       if (image.review_status !== "approved" && !privileged)
         throw imageNotFound();
       return {

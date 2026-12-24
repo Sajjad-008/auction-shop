@@ -6,14 +6,19 @@ import { parseWith, suspendSchema, userListQuerySchema } from "./schemas.js";
 import type { UsersService } from "./service.js";
 
 const parseId = (value: string | string[]): number => {
-  if (Array.isArray(value))
+  if (typeof value !== "string") {
     throw new AppError(404, "USER_NOT_FOUND", messages.userNotFound);
+  }
+
   const id = Number(value);
-  if (!Number.isInteger(id) || id < 1)
+  if (!Number.isInteger(id) || id < 1) {
     throw new AppError(404, "USER_NOT_FOUND", messages.userNotFound);
+  }
+
   return id;
 };
 
+// مسیرها کامل‌اند و روی /api/v1 سوار می‌شوند
 export const createUsersRouter = ({
   service,
   auth,
@@ -22,28 +27,39 @@ export const createUsersRouter = ({
   auth: Auth;
 }) => {
   const router = Router();
-  const admin = auth.requireRole("admin");
 
-  router.get("/admin/users", admin, async (req, res) => {
-    res.json(await service.list(parseWith(userListQuerySchema, req.query)));
-  });
+  router.get(
+    "/admin/users",
+    auth.requirePermission("users.view"),
+    async (req, res) => {
+      res.json(await service.list(parseWith(userListQuerySchema, req.query)));
+    },
+  );
 
-  router.post("/admin/users/:id/suspend", admin, async (req, res) => {
-    const { reason } = parseWith(suspendSchema, req.body);
-    res.json({
-      user: await service.suspend(
-        getUser(res)!,
-        parseId(req.params.id),
-        reason,
-      ),
-    });
-  });
+  router.post(
+    "/admin/users/:id/suspend",
+    auth.requirePermission("users.suspend"),
+    async (req, res) => {
+      const { reason } = parseWith(suspendSchema, req.body);
+      res.json({
+        user: await service.suspend(
+          getUser(res)!,
+          parseId(req.params.id),
+          reason,
+        ),
+      });
+    },
+  );
 
-  router.post("/admin/users/:id/reactivate", admin, async (req, res) => {
-    res.json({
-      user: await service.reactivate(getUser(res)!, parseId(req.params.id)),
-    });
-  });
+  router.post(
+    "/admin/users/:id/reactivate",
+    auth.requirePermission("users.activate"),
+    async (req, res) => {
+      res.json({
+        user: await service.reactivate(getUser(res)!, parseId(req.params.id)),
+      });
+    },
+  );
 
   return router;
 };

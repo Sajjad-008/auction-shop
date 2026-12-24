@@ -14,7 +14,11 @@ export const suspendSchema = z.object({
 
 export const userListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
-  role: z.enum(["buyer", "seller", "admin", "support"]).optional(),
+  role: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_]{1,29}$/)
+    .optional(),
   status: z.enum(["active", "suspended"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),

@@ -1,19 +1,22 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Role, UserRow } from "../../db/types.js";
+import type { UserRow } from "../../db/types.js";
 import { AppError, messages } from "../../errors.js";
+import { primaryRole } from "./access.js";
 import {
   DEFAULT_SCRYPT_PARAMS,
   hashPassword,
   verifyPassword,
 } from "./password.js";
 import type { ScryptParams } from "./password.js";
-import type { IdentityRepository } from "./repository.js";
+import type { AccessInfo, IdentityRepository } from "./repository.js";
 
 export interface PublicUser {
   id: number;
   name: string;
   email: string;
-  role: Role;
+  role: string;
+  roles: string[];
+  permissions: string[];
 }
 
 export interface IdentityOptions {
@@ -24,13 +27,16 @@ export interface IdentityOptions {
 
 const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-const toPublic = (user: UserRow): PublicUser => ({
+const toPublic = (user: UserRow, access: AccessInfo): PublicUser => ({
   id: user.id,
   name: user.name,
   email: user.email,
-  role: user.role,
+  role: primaryRole(access.roles),
+  roles: access.roles,
+  permissions: access.permissions,
 });
 
+// فقط هش توکن ذخیره می‌شود؛ با لو رفتن دیتابیس، توکن‌ها قابل‌استفاده نیستند
 const hashToken = (token: string): string =>
   createHash("sha256").update(token).digest("hex");
 
@@ -48,6 +54,7 @@ export const createIdentityService = (
   const ttlMs = options.sessionTtlMs ?? DEFAULT_TTL_MS;
   const now = options.now ?? (() => new Date());
 
+  // برای یکسان کردن زمان پاسخ وقتی ایمیل وجود ندارد
   let dummyHash: Promise<string> | undefined;
   const getDummyHash = (): Promise<string> =>
     (dummyHash ??= hashPassword("dummy-password-for-timing", params));
@@ -85,7 +92,11 @@ export const createIdentityService = (
           throw new AppError(409, "EMAIL_TAKEN", messages.emailTaken);
         throw error;
       }
-      return { user: toPublic(user), token: await startSession(user.id) };
+      // نقش ثبت‌نام را تریگر دیتابیس در user_roles می‌گذارد
+      return {
+        user: toPublic(user, await repo.loadAccess(user.id)),
+        token: await startSession(user.id),
+      };
     },
 
     async login(input: {
@@ -111,7 +122,10 @@ export const createIdentityService = (
       if (user.status === "suspended") {
         throw new AppError(403, "ACCOUNT_SUSPENDED", messages.suspended);
       }
-      return { user: toPublic(user), token: await startSession(user.id) };
+      return {
+        user: toPublic(user, await repo.loadAccess(user.id)),
+        token: await startSession(user.id),
+      };
     },
 
     async logout(token: string | undefined): Promise<void> {
@@ -137,7 +151,8 @@ export const createIdentityService = (
       if (user.status === "suspended") {
         throw new AppError(403, "ACCOUNT_SUSPENDED", messages.suspended);
       }
-      return toPublic(user);
+      // مجوزها در هر درخواست از دیتابیس خوانده می‌شوند، پس تغییر نقش فوراً اثر می‌کند
+      return toPublic(user, await repo.loadAccess(user.id));
     },
   };
 };

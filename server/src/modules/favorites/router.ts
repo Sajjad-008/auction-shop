@@ -24,7 +24,7 @@ export const createFavoritesRouter = ({
   auth: Auth;
 }) => {
   const router = Router();
-  const who = auth.requireRole("buyer", "seller");
+  const who = auth.requirePermission("favorites.manage");
 
   router.get("/me/favorites", who, async (_req, res) => {
     res.json({ items: await service.list(getUser(res)!) });

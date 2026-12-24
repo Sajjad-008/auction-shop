@@ -23,7 +23,7 @@ export const createTermsRouter = ({
   auth: Auth;
 }) => {
   const router = Router();
-  const admin = auth.requireRole("admin");
+  const admin = auth.requirePermission("terms.manage");
 
   router.get("/admin/moderation/terms", admin, async (_req, res) => {
     res.json({ items: await service.list() });

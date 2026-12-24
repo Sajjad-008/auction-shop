@@ -1,15 +1,26 @@
 import { AppError, messages } from "../../errors.js";
 import { noopAuditor } from "../audit/auditor.js";
 import type { Auditor } from "../audit/auditor.js";
+import { primaryRole } from "../identity/access.js";
 import type { PublicUser } from "../identity/service.js";
-import type { UserRecord, UsersRepository } from "./repository.js";
+import type {
+  UserRecord,
+  UserRoleInfo,
+  UsersRepository,
+} from "./repository.js";
 import type { UserListQuery } from "./schemas.js";
 
-const toDto = (u: UserRecord) => ({
+const toDto = (u: UserRecord, roles: UserRoleInfo[]) => ({
   id: u.id,
   name: u.name,
   email: u.email,
-  role: u.role,
+  role: primaryRole(roles.filter((r) => r.is_active).map((r) => r.key)),
+  roles: roles.map((r) => ({
+    id: r.id,
+    key: r.key,
+    name: r.name,
+    active: r.is_active,
+  })),
   status: u.status,
   createdAt: u.created_at.toISOString(),
 });
@@ -20,11 +31,22 @@ export const createUsersService = (
 ) => {
   const auditor = options.auditor ?? noopAuditor;
 
+  const one = async (id: number) => {
+    const user = (await repo.findById(id))!;
+    return toDto(user, await repo.rolesOf([id]));
+  };
+
   return {
     async list(query: UserListQuery) {
       const { rows, total } = await repo.list(query);
+      const roles = await repo.rolesOf(rows.map((row) => row.id));
       return {
-        items: rows.map(toDto),
+        items: rows.map((row) =>
+          toDto(
+            row,
+            roles.filter((r) => r.user_id === row.id),
+          ),
+        ),
         page: query.page,
         pageSize: query.pageSize,
         total,
@@ -42,7 +64,7 @@ export const createUsersService = (
           messages.cannotSuspendSelf,
         );
       }
-      if (target.role === "admin") {
+      if ((await repo.rolesOf([id])).some((r) => r.key === "admin")) {
         throw new AppError(
           409,
           "CANNOT_SUSPEND_ADMIN",
@@ -59,7 +81,7 @@ export const createUsersService = (
         targetId: id,
         detail: reason,
       });
-      return toDto((await repo.findById(id))!);
+      return one(id);
     },
 
     async reactivate(admin: PublicUser, id: number) {
@@ -76,7 +98,7 @@ export const createUsersService = (
         targetType: "user",
         targetId: id,
       });
-      return toDto((await repo.findById(id))!);
+      return one(id);
     },
   };
 };

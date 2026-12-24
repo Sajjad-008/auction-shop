@@ -26,13 +26,17 @@ const penaltyId = (value: string | string[]) =>
 export const createPenaltiesRouter = ({ service, auth }: Deps) => {
   const router = Router();
 
-  router.get("/me/penalties", auth.requireRole("buyer"), async (_req, res) => {
-    res.json({ items: await service.listMine(getUser(res)!) });
-  });
+  router.get(
+    "/me/penalties",
+    auth.requirePermission("penalties.view_own"),
+    async (_req, res) => {
+      res.json({ items: await service.listMine(getUser(res)!) });
+    },
+  );
 
   router.post(
     "/penalties/:id/pay",
-    auth.requireRole("buyer"),
+    auth.requirePermission("penalties.pay_own"),
     async (req, res) => {
       res
         .status(201)
@@ -44,7 +48,7 @@ export const createPenaltiesRouter = ({ service, auth }: Deps) => {
 
   router.get(
     "/admin/penalties",
-    auth.requireRole("admin"),
+    auth.requirePermission("penalties.view_all"),
     async (_req, res) => {
       res.json({ items: await service.listAll() });
     },
@@ -52,7 +56,7 @@ export const createPenaltiesRouter = ({ service, auth }: Deps) => {
 
   router.post(
     "/admin/penalties/:id/waive",
-    auth.requireRole("admin"),
+    auth.requirePermission("penalties.waive"),
     async (req, res) => {
       const { reason } = parseWith(waiveSchema, req.body);
       res.json({

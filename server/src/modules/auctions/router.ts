@@ -48,13 +48,17 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
   const router = Router();
 
   // ثبت مزایده جدید
-  router.post("/", auth.requireRole("seller"), async (req, res) => {
-    const input = parseWith(createAuctionSchema, req.body);
+  router.post(
+    "/",
+    auth.requirePermission("auctions.create"),
+    async (req, res) => {
+      const input = parseWith(createAuctionSchema, req.body);
 
-    const auction = await service.create(getUser(res)!, input);
+      const auction = await service.create(getUser(res)!, input);
 
-    res.status(201).json({ auction });
-  });
+      res.status(201).json({ auction });
+    },
+  );
 
   // فهرست مزایده‌های عمومی
   router.get("/", async (req, res) => {
@@ -62,17 +66,21 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
   });
 
   // ویرایش مزایده ردشده توسط فروشنده
-  router.put("/:id", auth.requireRole("seller"), async (req, res) => {
-    const input = parseWith(createAuctionSchema, req.body);
+  router.put(
+    "/:id",
+    auth.requirePermission("auctions.update_own"),
+    async (req, res) => {
+      const input = parseWith(createAuctionSchema, req.body);
 
-    res.json({
-      auction: await service.update(
-        parseId(req.params.id),
-        getUser(res)!,
-        input,
-      ),
-    });
-  });
+      res.json({
+        auction: await service.update(
+          parseId(req.params.id),
+          getUser(res)!,
+          input,
+        ),
+      });
+    },
+  );
 
   // جزئیات مزایده
   router.get("/:id", auth.optionalAuth, async (req, res) => {
@@ -118,7 +126,7 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
   // افزودن تصویر به مزایده
   router.post(
     "/:id/images",
-    auth.requireRole("seller"),
+    auth.requirePermission("auctions.update_own"),
     express.raw({
       type: ["image/jpeg", "image/png", "image/webp"],
       limit: "300kb",
@@ -141,7 +149,7 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
   // حذف تصویر مزایده
   router.delete(
     "/:id/images/:n",
-    auth.requireRole("seller"),
+    auth.requirePermission("auctions.update_own"),
     async (req, res) => {
       await service.removeImage(
         parseId(req.params.id),
@@ -154,11 +162,15 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
   );
 
   // حذف مزایده
-  router.delete("/:id", auth.requireRole("seller"), async (req, res) => {
-    await service.remove(parseId(req.params.id), getUser(res)!);
+  router.delete(
+    "/:id",
+    auth.requirePermission("auctions.delete_own"),
+    async (req, res) => {
+      await service.remove(parseId(req.params.id), getUser(res)!);
 
-    res.status(204).end();
-  });
+      res.status(204).end();
+    },
+  );
 
   return router;
 };
@@ -166,9 +178,13 @@ export const createAuctionsRouter = ({ service, auth }: Deps) => {
 export const createSellerAuctionsRouter = ({ service, auth }: Deps) => {
   const router = Router();
 
-  router.get("/auctions", auth.requireRole("seller"), async (_req, res) => {
-    res.json({ items: await service.listMine(getUser(res)!) });
-  });
+  router.get(
+    "/auctions",
+    auth.requirePermission("auctions.view_own"),
+    async (_req, res) => {
+      res.json({ items: await service.listMine(getUser(res)!) });
+    },
+  );
 
   return router;
 };
@@ -178,7 +194,7 @@ export const createAdminAuctionsRouter = ({ service, auth }: Deps) => {
 
   router.get(
     "/auctions/pending",
-    auth.requireRole("admin"),
+    auth.requirePermission("auctions.review"),
     async (_req, res) => {
       res.json({ items: await service.listPending() });
     },
@@ -186,7 +202,7 @@ export const createAdminAuctionsRouter = ({ service, auth }: Deps) => {
 
   router.post(
     "/auctions/:id/decision",
-    auth.requireRole("admin"),
+    auth.requirePermission("auctions.review"),
     async (req, res) => {
       const input = parseWith(decisionSchema, req.body);
 
@@ -203,7 +219,7 @@ export const createAdminAuctionsRouter = ({ service, auth }: Deps) => {
   // حذف مدیریتی مزایده فعال
   router.post(
     "/auctions/:id/remove",
-    auth.requireRole("admin"),
+    auth.requirePermission("auctions.remove"),
     async (req, res) => {
       const { reason } = parseWith(removeSchema, req.body);
 
@@ -223,9 +239,13 @@ export const createAdminAuctionsRouter = ({ service, auth }: Deps) => {
 export const createMeRouter = ({ service, auth }: Deps) => {
   const router = Router();
 
-  router.get("/bids", auth.requireRole("buyer"), async (_req, res) => {
-    res.json({ items: await service.listMyBids(getUser(res)!) });
-  });
+  router.get(
+    "/bids",
+    auth.requirePermission("bids.view_own"),
+    async (_req, res) => {
+      res.json({ items: await service.listMyBids(getUser(res)!) });
+    },
+  );
 
   return router;
 };

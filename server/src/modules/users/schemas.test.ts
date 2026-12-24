@@ -20,21 +20,25 @@ describe("userListQuerySchema", () => {
       page: 1,
       pageSize: 20,
     });
+
     expect(
       userListQuerySchema.parse({ page: "2", pageSize: "5" }),
     ).toMatchObject({ page: 2, pageSize: 5 });
   });
 
   it("rejects unknown roles and statuses, and page sizes above fifty", () => {
-    expect(userListQuerySchema.safeParse({ role: "owner" }).success).toBe(
+    expect(userListQuerySchema.safeParse({ role: "Bad Role!" }).success).toBe(
       false,
     );
+
     expect(userListQuerySchema.safeParse({ status: "deleted" }).success).toBe(
       false,
     );
+
     expect(userListQuerySchema.safeParse({ pageSize: "51" }).success).toBe(
       false,
     );
+
     expect(userListQuerySchema.safeParse({ page: "0" }).success).toBe(false);
   });
 });

@@ -28,7 +28,7 @@ export const createImageReviewRouter = ({
   auth: Auth;
 }) => {
   const router = Router();
-  const admin = auth.requireRole("admin");
+  const admin = auth.requirePermission("images.review");
 
   router.get("/admin/images", admin, async (req, res) => {
     const { status } = parseWith(querySchema, req.query);

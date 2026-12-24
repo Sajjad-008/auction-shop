@@ -1,6 +1,6 @@
 import type { Generated, Selectable } from "kysely";
 
-export type Role = "buyer" | "seller" | "admin" | "support";
+export type Role = "buyer" | "seller" | "admin" | "support" | "moderator";
 export type UserStatus = "active" | "suspended";
 export type AuctionStatus = "pending_review" | "rejected" | "running";
 export type BidStatus = "active" | "void";
@@ -191,6 +191,34 @@ export interface AuditLogTable {
   created_at: Generated<Date>;
 }
 
+export interface PermissionsTable {
+  key: string;
+  group_key: string;
+  description: string;
+}
+
+export interface RolesTable {
+  id: Generated<number>;
+  key: string;
+  name: string;
+  description: Generated<string>;
+  is_system: Generated<boolean>;
+  is_active: Generated<boolean>;
+  created_at: Generated<Date>;
+}
+
+export interface RolePermissionsTable {
+  role_id: number;
+  permission_key: string;
+}
+
+export interface UserRolesTable {
+  user_id: number;
+  role_id: number;
+  assigned_by: number | null;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -210,6 +238,10 @@ export interface Database {
   ticket_messages: TicketMessagesTable;
   ticket_images: TicketImagesTable;
   audit_log: AuditLogTable;
+  permissions: PermissionsTable;
+  roles: RolesTable;
+  role_permissions: RolePermissionsTable;
+  user_roles: UserRolesTable;
 }
 
 export interface SettlementsTable {

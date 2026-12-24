@@ -1,5 +1,4 @@
 import type { Request, RequestHandler, Response } from "express";
-import type { Role } from "../../db/types.js";
 import { AppError, messages } from "../../errors.js";
 import type { IdentityService, PublicUser } from "./service.js";
 
@@ -41,6 +40,7 @@ export const createAuth = (identity: IdentityService) => {
     );
   };
 
+  // کاربر را اگر واردشده باشد می‌گذارد، وگرنه بدون خطا رد می‌شود
   const optionalAuth: RequestHandler = async (req, res, next) => {
     await load(req, res);
     next();
@@ -55,8 +55,8 @@ export const createAuth = (identity: IdentityService) => {
     next();
   };
 
-  const requireRole =
-    (...roles: Role[]): RequestHandler =>
+  const guard =
+    (allowed: (user: PublicUser) => boolean): RequestHandler =>
     async (req, res, next) => {
       await load(req, res);
       const user = getUser(res);
@@ -64,14 +64,23 @@ export const createAuth = (identity: IdentityService) => {
         next(new AppError(401, "UNAUTHENTICATED", messages.unauthenticated));
         return;
       }
-      if (!roles.includes(user.role)) {
+      if (!allowed(user)) {
         next(new AppError(403, "FORBIDDEN", messages.forbidden));
         return;
       }
       next();
     };
 
-  return { optionalAuth, requireAuth, requireRole };
+  // رد پیش‌فرض: کاربر باید دست‌کم یکی از مجوزهای فهرست را داشته باشد
+  const requirePermission = (...permissions: string[]): RequestHandler =>
+    guard((user) =>
+      permissions.some((permission) => user.permissions.includes(permission)),
+    );
+
+  const requireRole = (...roles: string[]): RequestHandler =>
+    guard((user) => roles.some((role) => user.roles.includes(role)));
+
+  return { optionalAuth, requireAuth, requirePermission, requireRole };
 };
 
 export type Auth = ReturnType<typeof createAuth>;
