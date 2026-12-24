@@ -56,6 +56,9 @@ import { createAuditService } from "./modules/audit/service.js";
 import { createUsersRepository } from "./modules/users/repository.js";
 import { createUsersService } from "./modules/users/service.js";
 
+import { createRbacRepository } from "./modules/rbac/repository.js";
+import { createRbacService } from "./modules/rbac/service.js";
+
 dotenv.config({ quiet: true });
 
 const start = (): void => {
@@ -214,6 +217,7 @@ const start = (): void => {
     favorites: createFavoritesService(createFavoritesRepository(db)),
     notifications: createNotificationsService(notificationsRepo),
     users: createUsersService(createUsersRepository(db), { auditor }),
+    rbac: createRbacService(createRbacRepository(db), { auditor }),
     audit: createAuditService(auditRepo),
     moderationTerms,
     imageReview,

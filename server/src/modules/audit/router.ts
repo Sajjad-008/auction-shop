@@ -10,8 +10,14 @@ export const createAuditRouter = ({
   auth: Auth;
 }) => {
   const router = Router();
-  router.get("/admin/audit", auth.requireRole("admin"), async (_req, res) => {
-    res.json({ items: await service.list() });
-  });
+
+  router.get(
+    "/admin/audit",
+    auth.requirePermission("audit.view"),
+    async (_req, res) => {
+      res.json({ items: await service.list() });
+    },
+  );
+
   return router;
 };

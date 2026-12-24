@@ -43,6 +43,8 @@ import { createImageReviewRouter } from "./modules/imagereview/router.js";
 import type { ImageReviewService } from "./modules/imagereview/service.js";
 import { createTermsRouter } from "./modules/moderation/termsRouter.js";
 import type { TermsService } from "./modules/moderation/termsService.js";
+import { createRbacRouter } from "./modules/rbac/router.js";
+import type { RbacService } from "./modules/rbac/service.js";
 
 export interface AppDeps {
   config: Config;
@@ -63,6 +65,7 @@ export interface AppDeps {
   audit?: AuditService;
   moderationTerms?: TermsService;
   imageReview?: ImageReviewService;
+  rbac?: RbacService;
 }
 
 const DEFAULT_AUTH_LIMITS = { windowMs: 15 * 60 * 1000, limit: 20 };
@@ -87,6 +90,7 @@ export const createApp = ({
   audit,
   moderationTerms,
   imageReview,
+  rbac,
 }: AppDeps): Express => {
   const app = express();
 
@@ -119,6 +123,10 @@ export const createApp = ({
         limits: authRateLimit,
       }),
     );
+
+    if (rbac) {
+      app.use("/api/v1", createRbacRouter({ service: rbac, auth }));
+    }
 
     if (categories) {
       app.use("/api/v1", createCategoriesRouter({ service: categories, auth }));

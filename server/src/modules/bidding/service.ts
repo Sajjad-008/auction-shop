@@ -1,4 +1,5 @@
 import { AppError, messages } from "../../errors.js";
+import { can } from "../identity/access.js";
 import type { PublicUser } from "../identity/service.js";
 import { noopNotifier } from "../notifications/notifier.js";
 import type { Notifier } from "../notifications/notifier.js";
@@ -57,7 +58,7 @@ export const createBiddingService = (
       amount: number,
       idempotencyKey: string,
     ): Promise<{ replayed: boolean; response: BidResponse }> {
-      if (user.role !== "buyer") {
+      if (!can(user, "bids.place")) {
         throw new AppError(403, "ROLE_NOT_ALLOWED", messages.roleNotAllowed);
       }
 

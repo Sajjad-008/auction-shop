@@ -1,6 +1,7 @@
 import type { TicketStatus } from "../../db/types.js";
 import { AppError, messages } from "../../errors.js";
 import { detectImageType } from "../auctions/imageType.js";
+import { can } from "../identity/access.js";
 import type { PublicUser } from "../identity/service.js";
 import { noopNotifier } from "../notifications/notifier.js";
 import type { Notifier } from "../notifications/notifier.js";
@@ -32,7 +33,7 @@ export const createTicketsService = (
 
   const mustView = async (id: number, user: PublicUser): Promise<TicketRow> => {
     const ticket = await repo.findById(id);
-    if (!ticket || (user.role !== "support" && ticket.user_id !== user.id))
+    if (!ticket || (!can(user, "tickets.answer") && ticket.user_id !== user.id))
       throw notFound();
     return ticket;
   };
@@ -90,7 +91,8 @@ export const createTicketsService = (
         throw new AppError(409, "TICKET_CLOSED", messages.ticketClosed);
       }
 
-      const fromSupport = user.role === "support";
+      const fromSupport =
+        can(user, "tickets.answer") && ticket.user_id !== user.id;
 
       const messageId = await repo.addMessage({
         ticketId: id,
@@ -119,9 +121,13 @@ export const createTicketsService = (
       user: PublicUser,
       status: "open" | "closed",
     ) {
-      await mustView(id, user);
+      const ticket = await mustView(id, user);
 
-      if (user.role === "support" && status !== "closed") {
+      if (
+        can(user, "tickets.answer") &&
+        ticket.user_id !== user.id &&
+        status !== "closed"
+      ) {
         throw new AppError(403, "FORBIDDEN", messages.forbidden);
       }
 

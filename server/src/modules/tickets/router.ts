@@ -35,16 +35,21 @@ const messageId = (value: string | string[]) =>
 
 export const createTicketsRouter = ({ service, auth }: Deps) => {
   const router = Router();
-  const owners = auth.requireRole("buyer", "seller");
-  const participants = auth.requireRole("buyer", "seller", "support");
-  const desk = auth.requireRole("support");
 
-  router.post("/tickets", owners, async (req, res) => {
+  const creator = auth.requirePermission("tickets.create");
+  const lister = auth.requirePermission("tickets.view_own");
+  const participants = auth.requirePermission(
+    "tickets.view_own",
+    "tickets.answer",
+  );
+  const desk = auth.requirePermission("tickets.answer");
+
+  router.post("/tickets", creator, async (req, res) => {
     const input = parseWith(createTicketSchema, req.body);
     res.status(201).json(await service.create(getUser(res)!, input));
   });
 
-  router.get("/tickets", owners, async (_req, res) => {
+  router.get("/tickets", lister, async (_req, res) => {
     res.json({ items: await service.listMine(getUser(res)!) });
   });
 

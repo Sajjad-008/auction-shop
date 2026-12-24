@@ -329,10 +329,13 @@ describe.skipIf(!url)("bidding API", () => {
 
       const asSeller = await bid(seller.agent, id, 1_000_000);
       expect(asSeller.status).toBe(403);
-      expect(asSeller.body.code).toBe("ROLE_NOT_ALLOWED");
+      expect(asSeller.body.code).toBe("FORBIDDEN");
 
       const admin = await signInAdmin();
-      expect((await bid(admin, id, 1_000_000)).status).toBe(403);
+      const asAdmin = await bid(admin, id, 1_000_000);
+      expect(asAdmin.status).toBe(403);
+      expect(asAdmin.body.code).toBe("FORBIDDEN");
+
       expect(await bidRows()).toHaveLength(0);
     });
 

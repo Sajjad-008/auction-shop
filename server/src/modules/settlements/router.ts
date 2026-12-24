@@ -41,7 +41,7 @@ export const createSettlementsRouter = ({ service, auth }: Deps) => {
 
   router.get(
     "/me/settlements",
-    auth.requireRole("buyer"),
+    auth.requirePermission("purchases.manage"),
     async (_req, res) => {
       res.json({ items: await service.listForWinner(getUser(res)!) });
     },
@@ -49,7 +49,7 @@ export const createSettlementsRouter = ({ service, auth }: Deps) => {
 
   router.get(
     "/seller/settlements",
-    auth.requireRole("seller"),
+    auth.requirePermission("sales.manage"),
     async (_req, res) => {
       res.json({ items: await service.listForSeller(getUser(res)!) });
     },
@@ -66,7 +66,7 @@ export const createSettlementsRouter = ({ service, auth }: Deps) => {
 
   router.put(
     "/settlements/:id/address",
-    auth.requireRole("buyer"),
+    auth.requirePermission("purchases.manage"),
     async (req, res) => {
       const input = parseWith(addressSchema, req.body);
       res.json({
@@ -81,7 +81,7 @@ export const createSettlementsRouter = ({ service, auth }: Deps) => {
 
   router.post(
     "/settlements/:id/pay",
-    auth.requireRole("buyer"),
+    auth.requirePermission("purchases.manage"),
     async (req, res) => {
       res
         .status(201)
@@ -93,7 +93,7 @@ export const createSettlementsRouter = ({ service, auth }: Deps) => {
 
   router.post(
     "/settlements/:id/ship",
-    auth.requireRole("seller"),
+    auth.requirePermission("sales.manage"),
     async (req, res) => {
       res.json({
         settlement: await service.ship(parseId(req.params.id), getUser(res)!),
@@ -103,7 +103,7 @@ export const createSettlementsRouter = ({ service, auth }: Deps) => {
 
   router.post(
     "/settlements/:id/confirm",
-    auth.requireRole("buyer"),
+    auth.requirePermission("purchases.manage"),
     async (req, res) => {
       res.json({
         settlement: await service.confirm(
@@ -114,18 +114,22 @@ export const createSettlementsRouter = ({ service, auth }: Deps) => {
     },
   );
 
-  router.get("/payments/:ref", auth.requireRole("buyer"), async (req, res) => {
-    res.json({
-      payment: await service.getPayment(
-        parseReference(req.params.ref),
-        getUser(res)!,
-      ),
-    });
-  });
+  router.get(
+    "/payments/:ref",
+    auth.requirePermission("purchases.manage", "penalties.pay_own"),
+    async (req, res) => {
+      res.json({
+        payment: await service.getPayment(
+          parseReference(req.params.ref),
+          getUser(res)!,
+        ),
+      });
+    },
+  );
 
   router.post(
     "/payments/:ref/result",
-    auth.requireRole("buyer"),
+    auth.requirePermission("purchases.manage", "penalties.pay_own"),
     async (req, res) => {
       const { outcome } = parseWith(paymentResultSchema, req.body);
       res.json(

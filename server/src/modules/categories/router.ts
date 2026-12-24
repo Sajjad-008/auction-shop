@@ -30,58 +30,39 @@ const parseSlug = (value: string | string[]): string => {
 
 export const createCategoriesRouter = ({ service, auth }: Deps) => {
   const router = Router();
+  const manage = auth.requirePermission("categories.manage");
 
   router.get("/categories", async (_req, res) => {
     res.json({ categories: await service.listPublic() });
   });
 
-  router.get(
-    "/admin/categories",
-    auth.requireRole("admin"),
-    async (_req, res) => {
-      res.json({ items: await service.listAdmin() });
-    },
-  );
+  router.get("/admin/categories", manage, async (_req, res) => {
+    res.json({ items: await service.listAdmin() });
+  });
 
-  router.post(
-    "/admin/categories",
-    auth.requireRole("admin"),
-    async (req, res) => {
-      const input = parseWith(createCategorySchema, req.body);
-      res.status(201).json({ category: await service.create(input) });
-    },
-  );
+  router.post("/admin/categories", manage, async (req, res) => {
+    const input = parseWith(createCategorySchema, req.body);
+    res.status(201).json({ category: await service.create(input) });
+  });
 
-  router.patch(
-    "/admin/categories/:slug",
-    auth.requireRole("admin"),
-    async (req, res) => {
-      const patch = parseWith(updateCategorySchema, req.body);
-      res.json({
-        category: await service.update(parseSlug(req.params.slug), patch),
-      });
-    },
-  );
+  router.patch("/admin/categories/:slug", manage, async (req, res) => {
+    const patch = parseWith(updateCategorySchema, req.body);
+    res.json({
+      category: await service.update(parseSlug(req.params.slug), patch),
+    });
+  });
 
-  router.post(
-    "/admin/categories/:slug/move",
-    auth.requireRole("admin"),
-    async (req, res) => {
-      const { parentSlug } = parseWith(moveCategorySchema, req.body);
-      res.json({
-        category: await service.move(parseSlug(req.params.slug), parentSlug),
-      });
-    },
-  );
+  router.post("/admin/categories/:slug/move", manage, async (req, res) => {
+    const { parentSlug } = parseWith(moveCategorySchema, req.body);
+    res.json({
+      category: await service.move(parseSlug(req.params.slug), parentSlug),
+    });
+  });
 
-  router.delete(
-    "/admin/categories/:slug",
-    auth.requireRole("admin"),
-    async (req, res) => {
-      await service.remove(parseSlug(req.params.slug));
-      res.status(204).end();
-    },
-  );
+  router.delete("/admin/categories/:slug", manage, async (req, res) => {
+    await service.remove(parseSlug(req.params.slug));
+    res.status(204).end();
+  });
 
   return router;
 };

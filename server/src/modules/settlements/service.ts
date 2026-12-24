@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { SettlementStatus } from "../../db/types.js";
 import { AppError, messages } from "../../errors.js";
+import { can } from "../identity/access.js";
 import type { PublicUser } from "../identity/service.js";
 import { noopNotifier } from "../notifications/notifier.js";
 import type { Notifier } from "../notifications/notifier.js";
@@ -86,7 +87,7 @@ export const createSettlementsService = (
   };
 
   const canSeeAddress = (s: SettlementRecord, viewer: PublicUser): boolean =>
-    viewer.role === "admin" ||
+    can(viewer, "orders.view_all") ||
     viewer.id === s.winner_id ||
     (viewer.id === s.seller_id && PAID_STATES.includes(s.status));
 
@@ -144,7 +145,7 @@ export const createSettlementsService = (
       const s = await repo.findById(id);
       const allowed =
         s !== undefined &&
-        (viewer.role === "admin" ||
+        (can(viewer, "orders.view_all") ||
           viewer.id === s.winner_id ||
           viewer.id === s.seller_id);
 

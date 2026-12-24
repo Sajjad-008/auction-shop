@@ -39,28 +39,33 @@ export const createBiddingRouter = ({ service, auth, limits }: Deps) => {
     },
   });
 
-  router.post("/:id/bids", auth.requireAuth, limiter, async (req, res) => {
-    const auctionId = parseId(req.params.id);
+  router.post(
+    "/:id/bids",
+    auth.requirePermission("bids.place"),
+    limiter,
+    async (req, res) => {
+      const auctionId = parseId(req.params.id);
 
-    const key = req.header("idempotency-key");
-    if (!key || !IDEMPOTENCY_KEY_PATTERN.test(key)) {
-      throw new AppError(
-        400,
-        "IDEMPOTENCY_KEY_INVALID",
-        messages.idempotencyInvalid,
+      const key = req.header("idempotency-key");
+      if (!key || !IDEMPOTENCY_KEY_PATTERN.test(key)) {
+        throw new AppError(
+          400,
+          "IDEMPOTENCY_KEY_INVALID",
+          messages.idempotencyInvalid,
+        );
+      }
+      const { amount } = parseWith(placeBidSchema, req.body);
+
+      const result = await service.placeBid(
+        getUser(res)!,
+        auctionId,
+        amount,
+        key,
       );
-    }
-    const { amount } = parseWith(placeBidSchema, req.body);
-
-    const result = await service.placeBid(
-      getUser(res)!,
-      auctionId,
-      amount,
-      key,
-    );
-    if (result.replayed) res.set("Idempotent-Replay", "true");
-    res.status(result.replayed ? 200 : 201).json(result.response);
-  });
+      if (result.replayed) res.set("Idempotent-Replay", "true");
+      res.status(result.replayed ? 200 : 201).json(result.response);
+    },
+  );
 
   return router;
 };

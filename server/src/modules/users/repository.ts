@@ -11,9 +11,17 @@ export interface UserRecord {
   created_at: Date;
 }
 
+export interface UserRoleInfo {
+  user_id: number;
+  id: number;
+  key: string;
+  name: string;
+  is_active: boolean;
+}
+
 export interface UserFilters {
   q?: string;
-  role?: Role;
+  role?: string;
   status?: UserStatus;
   page: number;
   pageSize: number;
@@ -22,6 +30,7 @@ export interface UserFilters {
 export interface UsersRepository {
   list(filters: UserFilters): Promise<{ rows: UserRecord[]; total: number }>;
   findById(id: number): Promise<UserRecord | undefined>;
+  rolesOf(userIds: number[]): Promise<UserRoleInfo[]>;
   setStatus(id: number, from: UserStatus, to: UserStatus): Promise<boolean>;
 }
 
@@ -47,7 +56,19 @@ export const createUsersRepository = (
         eb.or([eb("name", "ilike", pattern), eb("email", "ilike", pattern)]),
       );
     }
-    if (filters.role) query = query.where("role", "=", filters.role);
+    if (filters.role) {
+      const roleKey = filters.role;
+      query = query.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("user_roles as ur")
+            .innerJoin("roles as r", "r.id", "ur.role_id")
+            .select(sql<number>`1`.as("one"))
+            .whereRef("ur.user_id", "=", "users.id")
+            .where("r.key", "=", roleKey),
+        ),
+      );
+    }
     if (filters.status) query = query.where("status", "=", filters.status);
 
     const rows = await query
@@ -69,6 +90,18 @@ export const createUsersRepository = (
       .where("id", "=", id)
       .executeTakeFirst(),
 
+  async rolesOf(userIds) {
+    if (userIds.length === 0) return [];
+    return db
+      .selectFrom("user_roles as ur")
+      .innerJoin("roles as r", "r.id", "ur.role_id")
+      .select(["ur.user_id", "r.id", "r.key", "r.name", "r.is_active"])
+      .where("ur.user_id", "in", userIds)
+      .orderBy("r.id")
+      .execute();
+  },
+
+  // تغییر شرطی: فقط وقتی وضعیت فعلی همان انتظار است، تا دو درخواست هم‌زمان با هم تداخل نکنند
   async setStatus(id, from, to) {
     const result = await db
       .updateTable("users")

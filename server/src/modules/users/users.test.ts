@@ -187,9 +187,9 @@ describe.skipIf(!url)("user management and the audit log", () => {
       const second = await admin.get("/api/v1/admin/users?pageSize=2&page=2");
       expect(second.body.items).toHaveLength(1);
       expect(second.body).toMatchObject({ page: 2, pageSize: 2, total: 3 });
-      expect((await admin.get("/api/v1/admin/users?role=owner")).status).toBe(
-        422,
-      );
+      expect(
+        (await admin.get("/api/v1/admin/users?role=Bad%20Role%21")).status,
+      ).toBe(422);
     });
 
     it("is for administrators only", async () => {

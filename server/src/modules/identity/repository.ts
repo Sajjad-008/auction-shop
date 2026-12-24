@@ -13,6 +13,11 @@ export interface SessionRecord {
   expiresAt: Date;
 }
 
+export interface AccessInfo {
+  roles: string[];
+  permissions: string[];
+}
+
 export interface IdentityRepository {
   findUserByEmail(email: string): Promise<UserRow | undefined>;
   findUserById(id: number): Promise<UserRow | undefined>;
@@ -24,6 +29,7 @@ export interface IdentityRepository {
   }): Promise<void>;
   findSession(id: string): Promise<SessionRecord | undefined>;
   deleteSession(id: string): Promise<void>;
+  loadAccess(userId: number): Promise<AccessInfo>;
 }
 
 export const createIdentityRepository = (
@@ -73,5 +79,25 @@ export const createIdentityRepository = (
 
   deleteSession: async (id) => {
     await db.deleteFrom("sessions").where("id", "=", id).execute();
+  },
+
+  // نقش‌های فعال کاربر و اجتماع مجوزهای آن‌ها؛ نقش غیرفعال هیچ مجوزی نمی‌دهد
+  loadAccess: async (userId) => {
+    const rows = await db
+      .selectFrom("user_roles as ur")
+      .innerJoin("roles as r", "r.id", "ur.role_id")
+      .leftJoin("role_permissions as rp", "rp.role_id", "r.id")
+      .select(["r.key as role_key", "rp.permission_key as permission_key"])
+      .where("ur.user_id", "=", userId)
+      .where("r.is_active", "=", true)
+      .execute();
+
+    const roles = new Set<string>();
+    const permissions = new Set<string>();
+    for (const row of rows) {
+      roles.add(row.role_key);
+      if (row.permission_key) permissions.add(row.permission_key);
+    }
+    return { roles: [...roles].sort(), permissions: [...permissions].sort() };
   },
 });
