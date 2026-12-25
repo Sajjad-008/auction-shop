@@ -45,6 +45,8 @@ import { createTermsRouter } from "./modules/moderation/termsRouter.js";
 import type { TermsService } from "./modules/moderation/termsService.js";
 import { createRbacRouter } from "./modules/rbac/router.js";
 import type { RbacService } from "./modules/rbac/service.js";
+import { createDashboardRouter } from "./modules/dashboard/router.js";
+import type { DashboardService } from "./modules/dashboard/service.js";
 
 export interface AppDeps {
   config: Config;
@@ -66,6 +68,7 @@ export interface AppDeps {
   moderationTerms?: TermsService;
   imageReview?: ImageReviewService;
   rbac?: RbacService;
+  dashboard?: DashboardService;
 }
 
 const DEFAULT_AUTH_LIMITS = { windowMs: 15 * 60 * 1000, limit: 20 };
@@ -91,6 +94,7 @@ export const createApp = ({
   moderationTerms,
   imageReview,
   rbac,
+  dashboard,
 }: AppDeps): Express => {
   const app = express();
 
@@ -126,6 +130,10 @@ export const createApp = ({
 
     if (rbac) {
       app.use("/api/v1", createRbacRouter({ service: rbac, auth }));
+    }
+
+    if (dashboard) {
+      app.use("/api/v1", createDashboardRouter({ service: dashboard, auth }));
     }
 
     if (categories) {
