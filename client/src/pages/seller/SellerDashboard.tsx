@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { ErrorBlock, Loading } from "../../components/ui/StatusBlocks";
 import SellerAuctionRow from "../../components/seller/SellerAuctionRow";
+import SellerStatsPanel from "../../components/seller/SellerStatsPanel";
 import useSellerAuctions from "../../hooks/useSellerAuctions";
 import { isEnded } from "../../utils/auction";
 
@@ -32,6 +33,8 @@ export default function SellerDashboard() {
 
   return (
     <div className="space-y-6">
+      <SellerStatsPanel />
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {stats.map((s) => (
           <div

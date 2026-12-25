@@ -291,3 +291,51 @@ export interface UserRoleChip {
   name: string;
   active: boolean;
 }
+
+export interface CountItem {
+  key: string;
+  n: number;
+}
+export interface MoneyItem extends CountItem {
+  amount: number;
+}
+export interface DayCount {
+  day: string;
+  n: number;
+}
+
+export interface AdminStats {
+  users: { total: number; suspended: number; byRole: CountItem[] };
+  auctions: { active: number; byStatus: CountItem[] };
+  pendingImages: number;
+  orders: MoneyItem[];
+  bidsPerDay: DayCount[];
+}
+
+export interface SellerStats {
+  auctions: CountItem[];
+  totalBids: number;
+  orders: MoneyItem[];
+  bidsPerDay: DayCount[];
+}
+
+export interface BuyerStats {
+  bidsPlaced: number;
+  leading: number;
+  outbid: number;
+  orders: CountItem[];
+  favorites: number;
+  unreadNotifications: number;
+}
+
+export interface AdminOrder {
+  id: number;
+  auctionId: number;
+  title: string;
+  amount: number;
+  status: string;
+  dueAt: string | null;
+  round: number;
+  winnerName: string;
+  sellerName: string;
+}

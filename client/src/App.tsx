@@ -18,6 +18,7 @@ import TicketChat from "./pages/TicketChat";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Landing from "./pages/Landing";
+import BuyerDashboard from "./pages/BuyerDashboard";
 
 import SellerDashboard from "./pages/seller/SellerDashboard";
 import SellerAuctions from "./pages/seller/SellerAuctions";
@@ -26,6 +27,8 @@ import SellerOrders from "./pages/seller/SellerOrders";
 import EditAuction from "./pages/seller/EditAuction";
 
 import AdminHome from "./pages/admin/AdminHome";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminOrders from "./pages/admin/AdminOrders";
 import AdminPenalties from "./pages/admin/AdminPenalties";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminAudit from "./pages/admin/AdminAudit";
@@ -226,6 +229,15 @@ export default function App() {
         <Route path="/auction/:id" element={<AuctionDetail />} />
 
         <Route
+          path="/me"
+          element={
+            <PermissionGuard permission="bids.view_own">
+              <BuyerDashboard />
+            </PermissionGuard>
+          }
+        />
+
+        <Route
           path="/seller"
           element={
             <PermissionGuard permission="auctions.view_own">
@@ -312,7 +324,7 @@ export default function App() {
           path="/admin"
           element={
             <PermissionGuard permission="dashboard.view">
-              <AdminHome />
+              <AdminDashboard />
             </PermissionGuard>
           }
         />
@@ -322,6 +334,15 @@ export default function App() {
           element={
             <PermissionGuard permission="auctions.review">
               <AdminHome />
+            </PermissionGuard>
+          }
+        />
+
+        <Route
+          path="/admin/orders"
+          element={
+            <PermissionGuard permission="orders.view_all">
+              <AdminOrders />
             </PermissionGuard>
           }
         />
