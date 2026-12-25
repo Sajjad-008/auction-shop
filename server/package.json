@@ -15,7 +15,10 @@
     "migrate:down": "tsx src/db/migrate-cli.ts down",
     "create-admin": "tsx src/scripts/create-staff.ts admin",
     "create-support": "tsx src/scripts/create-staff.ts support",
-    "seed:demo": "tsx src/scripts/seed-demo.ts"
+    "seed:demo": "tsx src/scripts/seed-demo.ts",
+    "e2e:reset": "tsx src/scripts/e2e-reset.ts",
+    "start:e2e": "tsx src/scripts/e2e-serve.ts",
+    "db:doc": "tsx src/scripts/db-doc.ts"
   },
   "dependencies": {
     "cors": "^2.8.6",
