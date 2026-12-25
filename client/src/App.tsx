@@ -33,6 +33,7 @@ import AdminPenalties from "./pages/admin/AdminPenalties";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminAudit from "./pages/admin/AdminAudit";
 import AdminUsers from "./pages/admin/AdminUsers";
+import AdminRoles from "./pages/admin/AdminRoles";
 import AdminImages from "./pages/admin/AdminImages";
 import AdminModeration from "./pages/admin/AdminModeration";
 
@@ -361,6 +362,15 @@ export default function App() {
           element={
             <PermissionGuard permission="penalties.view_all">
               <AdminPenalties />
+            </PermissionGuard>
+          }
+        />
+
+        <Route
+          path="/admin/roles"
+          element={
+            <PermissionGuard permission="roles.view">
+              <AdminRoles />
             </PermissionGuard>
           }
         />

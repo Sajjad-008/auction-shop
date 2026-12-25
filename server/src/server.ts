@@ -210,6 +210,12 @@ const start = (): void => {
     config,
     logger,
     checkDb,
+
+    authRateLimit:
+      process.env.E2E_TEST_MODE === "true"
+        ? { windowMs: 60_000, limit: 100_000 }
+        : undefined,
+
     identity,
     auctions,
     bidding,
