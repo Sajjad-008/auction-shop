@@ -2,12 +2,12 @@ import { useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, LayoutDashboard, LifeBuoy, Lock } from "lucide-react";
 import { animate, createScope } from "animejs";
-import { panelPath, roleLabels } from "../../utils/paths";
+import { panelPath, roleLabel } from "../../utils/paths";
 import type { Role } from "../../types";
 
 interface Props {
-  requiredRole: Role | Role[];
   currentRole: Role;
+  requiredRole?: Role | Role[];
 }
 
 const primaryBtn =
@@ -15,14 +15,15 @@ const primaryBtn =
 const outlineBtn =
   "flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-3 font-medium transition-colors hover:bg-hover active:bg-primary-soft";
 
-export default function Forbidden({ requiredRole, currentRole }: Props) {
+export default function Forbidden({ currentRole, requiredRole }: Props) {
   const navigate = useNavigate();
   const root = useRef<HTMLDivElement>(null);
   const canGoBack = window.history.length > 1;
-  const requiredLabel = ([] as Role[])
-    .concat(requiredRole)
-    .map((role) => roleLabels[role])
-    .join(" یا ");
+
+  const requiredLabel =
+    requiredRole === undefined
+      ? ""
+      : ([] as Role[]).concat(requiredRole).map(roleLabel).join(" یا ");
 
   useEffect(() => {
     const previous = document.title;
@@ -74,10 +75,19 @@ export default function Forbidden({ requiredRole, currentRole }: Props) {
         <h1 className="text-2xl font-bold sm:text-3xl">
           دسترسی به این بخش مجاز نیست
         </h1>
-        <p className="leading-8 text-muted">
-          این بخش مخصوص حساب {requiredLabel} است و حساب کاربری فعلی شما (
-          {roleLabels[currentRole]}) به آن دسترسی ندارد.
-        </p>
+
+        {requiredLabel ? (
+          <p className="leading-8 text-muted">
+            این بخش مخصوص حساب {requiredLabel} است و حساب کاربری فعلی شما (
+            {roleLabel(currentRole)}) به آن دسترسی ندارد.
+          </p>
+        ) : (
+          <p className="leading-8 text-muted">
+            حساب کاربری فعلی شما ({roleLabel(currentRole)}) مجوز دسترسی به این
+            بخش را ندارد.
+          </p>
+        )}
+
         <p className="text-sm text-muted">
           اگر فکر می‌کنید این پیام اشتباه است، موضوع را از طریق بخش پشتیبانی
           اطلاع دهید.

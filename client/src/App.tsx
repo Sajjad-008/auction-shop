@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route } from "react-router-dom";
 
 import Layout from "./components/layout/Layout";
-import RoleGuard from "./components/auth/RoleGuard";
+import PermissionGuard from "./components/auth/PermissionGuard";
 
 import Home from "./pages/Home";
 import ActiveAuctions from "./pages/ActiveAuctions";
@@ -18,6 +18,7 @@ import TicketChat from "./pages/TicketChat";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Landing from "./pages/Landing";
+import BuyerDashboard from "./pages/BuyerDashboard";
 
 import SellerDashboard from "./pages/seller/SellerDashboard";
 import SellerAuctions from "./pages/seller/SellerAuctions";
@@ -26,6 +27,8 @@ import SellerOrders from "./pages/seller/SellerOrders";
 import EditAuction from "./pages/seller/EditAuction";
 
 import AdminHome from "./pages/admin/AdminHome";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminOrders from "./pages/admin/AdminOrders";
 import AdminPenalties from "./pages/admin/AdminPenalties";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminAudit from "./pages/admin/AdminAudit";
@@ -166,18 +169,18 @@ export default function App() {
         <Route
           path="/my-bids"
           element={
-            <RoleGuard role="buyer" guestOk>
+            <PermissionGuard permission="bids.view_own" guestOk>
               <MyBids />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/favorites"
           element={
-            <RoleGuard role="buyer" guestOk>
+            <PermissionGuard permission="favorites.manage" guestOk>
               <Favorites />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
@@ -188,189 +191,222 @@ export default function App() {
         <Route
           path="/support"
           element={
-            <RoleGuard role={["buyer", "seller"]}>
+            <PermissionGuard permission="tickets.view_own">
               <Support />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/support/new"
           element={
-            <RoleGuard role={["buyer", "seller"]}>
+            <PermissionGuard permission="tickets.create">
               <NewTicket />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/support/:id"
           element={
-            <RoleGuard role={["buyer", "seller", "support"]}>
+            <PermissionGuard
+              permission={["tickets.view_own", "tickets.answer"]}
+            >
               <TicketChat />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/desk"
           element={
-            <RoleGuard role="support">
+            <PermissionGuard permission="tickets.answer">
               <SupportDesk />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route path="/auction/:id" element={<AuctionDetail />} />
 
         <Route
+          path="/me"
+          element={
+            <PermissionGuard permission="bids.view_own">
+              <BuyerDashboard />
+            </PermissionGuard>
+          }
+        />
+
+        <Route
           path="/seller"
           element={
-            <RoleGuard role="seller">
+            <PermissionGuard permission="auctions.view_own">
               <SellerDashboard />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/seller/auctions"
           element={
-            <RoleGuard role="seller">
+            <PermissionGuard permission="auctions.view_own">
               <SellerAuctions />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/seller/new"
           element={
-            <RoleGuard role="seller">
+            <PermissionGuard permission="auctions.create">
               <NewAuction />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/seller/edit/:id"
           element={
-            <RoleGuard role="seller">
+            <PermissionGuard permission="auctions.update_own">
               <EditAuction />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/settlements"
           element={
-            <RoleGuard role="buyer">
+            <PermissionGuard permission="purchases.manage">
               <Settlements />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/settlements/:id"
           element={
-            <RoleGuard role="buyer">
+            <PermissionGuard permission="purchases.manage">
               <SettlementDetail />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/pay/:ref"
           element={
-            <RoleGuard role="buyer">
+            <PermissionGuard
+              permission={["purchases.manage", "penalties.pay_own"]}
+            >
               <PaymentGateway />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/seller/orders"
           element={
-            <RoleGuard role="seller">
+            <PermissionGuard permission="sales.manage">
               <SellerOrders />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
-        {/* صفحات جریمه‌ها */}
         <Route
           path="/penalties"
           element={
-            <RoleGuard role="buyer">
+            <PermissionGuard permission="penalties.view_own">
               <Penalties />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
-        {/* مسیر اختصاصی مدیریت دسته‌بندی‌ها */}
+        <Route
+          path="/admin"
+          element={
+            <PermissionGuard permission="dashboard.view">
+              <AdminDashboard />
+            </PermissionGuard>
+          }
+        />
+
+        <Route
+          path="/admin/review"
+          element={
+            <PermissionGuard permission="auctions.review">
+              <AdminHome />
+            </PermissionGuard>
+          }
+        />
+
+        <Route
+          path="/admin/orders"
+          element={
+            <PermissionGuard permission="orders.view_all">
+              <AdminOrders />
+            </PermissionGuard>
+          }
+        />
+
         <Route
           path="/admin/categories"
           element={
-            <RoleGuard role="admin">
+            <PermissionGuard permission="categories.manage">
               <AdminCategories />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
-        {/* مسیر اختصاصی مدیریت جریمه‌ها */}
         <Route
           path="/admin/penalties"
           element={
-            <RoleGuard role="admin">
+            <PermissionGuard permission="penalties.view_all">
               <AdminPenalties />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
-        {/* مسیرهای مدیریت کاربران و گزارش فعالیت‌ها */}
         <Route
           path="/admin/users"
           element={
-            <RoleGuard role="admin">
+            <PermissionGuard permission="users.view">
               <AdminUsers />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
         <Route
           path="/admin/audit"
           element={
-            <RoleGuard role="admin">
+            <PermissionGuard permission="audit.view">
               <AdminAudit />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
-        {/* مسیر مدیریت تصاویر */}
         <Route
           path="/admin/images"
           element={
-            <RoleGuard role="admin">
+            <PermissionGuard permission="images.review">
               <AdminImages />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
-        {/* مسیر مدیریت کلمات نظارتی */}
         <Route
           path="/admin/moderation"
           element={
-            <RoleGuard role="admin">
+            <PermissionGuard permission="terms.manage">
               <AdminModeration />
-            </RoleGuard>
+            </PermissionGuard>
           }
         />
 
-        {/* مسیر عمومی مدیر */}
         <Route
           path="/admin/*"
           element={
-            <RoleGuard role="admin">
-              <AdminHome />
-            </RoleGuard>
+            <PermissionGuard permission="dashboard.view">
+              <Navigate to="/admin" replace />
+            </PermissionGuard>
           }
         />
       </Route>

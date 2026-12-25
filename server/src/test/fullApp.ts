@@ -13,6 +13,8 @@ import { createBiddingRepository } from "../modules/bidding/repository.js";
 import { createBiddingService } from "../modules/bidding/service.js";
 import { createCategoriesRepository } from "../modules/categories/repository.js";
 import { createCategoriesService } from "../modules/categories/service.js";
+import { createDashboardRepository } from "../modules/dashboard/repository.js";
+import { createDashboardService } from "../modules/dashboard/service.js";
 import { createFavoritesRepository } from "../modules/favorites/repository.js";
 import { createFavoritesService } from "../modules/favorites/service.js";
 import { createIdentityRepository } from "../modules/identity/repository.js";
@@ -95,6 +97,7 @@ export const buildFullApp = (db: Kysely<Database>, databaseUrl: string) => {
       auditor,
     }),
     rbac: createRbacService(createRbacRepository(db), { auditor }),
+    dashboard: createDashboardService(createDashboardRepository(db)),
     authRateLimit: { windowMs: 60_000, limit: 100_000 },
     bidRateLimit: { windowMs: 60_000, limit: 100_000 },
   });

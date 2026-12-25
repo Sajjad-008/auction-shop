@@ -8,6 +8,8 @@ const userWith = (role: Role): User => ({
   name: "کاربر",
   email: `${role}@example.com`,
   role,
+  roles: [],
+  permissions: [],
 });
 
 const renderPage = (user: User | null = null) =>

@@ -199,6 +199,18 @@ const endpoints: Endpoint[] = [
     permission: "categories.manage",
   },
   { method: "get", path: "/api/v1/admin/audit", permission: "audit.view" },
+  { method: "get", path: "/api/v1/admin/stats", permission: "dashboard.view" },
+  {
+    method: "get",
+    path: "/api/v1/admin/orders",
+    permission: "orders.view_all",
+  },
+  {
+    method: "get",
+    path: "/api/v1/seller/stats",
+    permission: "auctions.view_own",
+  },
+  { method: "get", path: "/api/v1/me/stats", permission: "bids.view_own" },
 ];
 
 const isAllowed = (role: Role, permission: Endpoint["permission"]): boolean => {

@@ -15,6 +15,7 @@ import { ticketCategoryLabel } from "../data/ticketCategories";
 import useApi from "../hooks/useApi";
 import useAppContext from "../hooks/useAppContext";
 import { timeAgo } from "../utils/auction";
+import { can } from "../utils/access";
 import { dataUrlToBlob } from "../utils/image";
 
 const POLL_MS = 20_000;
@@ -55,7 +56,7 @@ export default function TicketChat() {
           <p className="text-muted">این تیکت یافت نشد.</p>
 
           <Link
-            to={user?.role === "support" ? "/desk" : "/support"}
+            to={can(user, "tickets.answer") ? "/desk" : "/support"}
             className="font-bold text-primary hover:underline"
           >
             بازگشت
@@ -69,7 +70,7 @@ export default function TicketChat() {
     );
   }
 
-  const isSupport = user?.role === "support";
+  const isSupport = can(user, "tickets.answer");
   const closed = data.status === "closed";
   const meta = ticketStatusMeta[data.status];
 

@@ -6,6 +6,7 @@ import { ApiError } from "../../api/client";
 import useAppContext from "../../hooks/useAppContext";
 import { formatToman, isEnded, toEnglishDigits } from "../../utils/auction";
 import { newIdempotencyKey } from "../../utils/idempotency";
+import { can } from "../../utils/access";
 import type { AuctionDetail } from "../../types";
 
 interface Props {
@@ -68,14 +69,14 @@ export default function BidForm({ auction, onPlaced }: Props) {
       </div>
     );
 
-  if (user && user.role !== "buyer" && !ended)
+  if (user && !can(user, "bids.place") && !ended)
     return (
       <div className="rounded-xl border border-line bg-bg p-4 text-sm">
         <p className="font-medium">
-          تنها حساب خریدار می‌تواند پیشنهاد ثبت کند.
+          تنها حساب دارای مجوز ثبت پیشنهاد می‌تواند پیشنهاد ثبت کند.
         </p>
         <p className="mt-1 text-xs text-muted">
-          برای ثبت پیشنهاد، با حساب خریدار وارد شوید.
+          حساب شما مجوز ثبت پیشنهاد ندارد.
         </p>
       </div>
     );

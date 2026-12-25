@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addFavorite, listFavorites, removeFavorite } from "../api/favorites";
+import { can } from "../utils/access";
 import type { User } from "../types";
 
 export default function useFavoritesState(user: User | null) {
   const [ids, setIds] = useState<number[]>([]);
   const latest = useRef(ids);
   latest.current = ids;
-  const eligible =
-    user !== null && (user.role === "buyer" || user.role === "seller");
+  const eligible = can(user, "favorites.manage");
 
   useEffect(() => {
     if (!eligible) {

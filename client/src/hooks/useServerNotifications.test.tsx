@@ -7,7 +7,8 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "../api/notifications";
-import type { AppNotification, User } from "../types";
+import type { AppNotification } from "../types";
+import { makeUser } from "../test/fixtures";
 
 vi.mock("../api/notifications", () => ({
   listNotifications: vi.fn(),
@@ -16,7 +17,8 @@ vi.mock("../api/notifications", () => ({
   deleteNotification: vi.fn(),
 }));
 
-const user: User = { name: "علی", email: "ali@example.com", role: "buyer" };
+const user = makeUser("buyer");
+
 const item = (id: string, read = false): AppNotification => ({
   id,
   type: "system",
