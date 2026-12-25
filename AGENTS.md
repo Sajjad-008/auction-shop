@@ -257,3 +257,23 @@ If asked to implement a feature without its SPEC/PLAN, stop at the intake gate a
 ## 20. Recording deviations
 
 If a rule here cannot be followed (for example, tests are impossible because tooling does not exist yet), do not hide it. Record the deviation in the feature `PLAN.md` under "Deviations", say why, and create a Task-List entry to close the gap.
+
+## کنترل دسترسی (RBAC)
+
+- هر مسیر محافظت‌شده‌ی API با `auth.requirePermission('کلید')` می‌آید. `requireRole` و بررسی `user.role === ...` در کد جدید ممنوع است.
+- مجوز تازه: کلید در `server/src/modules/rbac/catalog.ts`، یک مهاجرت جدید برای افزودن به `permissions` (و در صورت نیاز `role_permissions`)، ردیف در `docs/role-permission-matrix.md`، و مسیر در `matrix.test.ts`. آزمون `docs.test.ts` ناهماهنگی را قرمز می‌کند.
+- فرانت: منو فقط از `config/navigation.ts`، گارد صفحه با `PermissionGuard`، دکمه‌ها با `can(user, '...')`. هیچ نام نقشی در منطق رابط کاربری نباشد.
+- نقش‌ها داده‌اند: هرگز فرض نکن فقط پنج نقش سامانه وجود دارد.
+- رد پیش‌فرض: کاربر بدون مجوز ۴۰۳ می‌گیرد.
+
+## مستندات و دیتابیس
+
+- مرجع طراحی: `docs/dashboard-specification.md`، `docs/user-journey.md`، `docs/role-permission-matrix.md`، `DATABASE-DESIGN.md`، `docs/test-plan.md`.
+- هر مهاجرت یعنی `npm run db:doc` (روی دیتابیس تست) و commit شدن `DATABASE-DESIGN.md`.
+- هر تغییر در صفحه‌ها یا نقش‌ها باید همان تغییر را در سند مربوط اعمال کند؛ مستندات و پیاده‌سازی نباید ناهماهنگ بمانند.
+
+## تست
+
+- هر قابلیت تازه: ابتدا تست قرمز، بعد کد (TDD).
+- آزمون‌های E2E فقط روی دیتابیس با نام `*_test` اجرا می‌شوند.
+- خروجی عدد اجرای تست‌ها را فقط از اجرای واقعی در `docs/test-results/` و `docs/test-plan.md` بنویس.
