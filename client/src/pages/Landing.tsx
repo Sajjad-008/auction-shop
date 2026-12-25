@@ -24,6 +24,7 @@ import { listAuctions } from "../api/auctions";
 import useApi from "../hooks/useApi";
 import { useCategories } from "../hooks/useCategories";
 import { formatToman, getCurrentPrice, isEnded } from "../utils/auction";
+import { can } from "../utils/access";
 import { panelPath } from "../utils/paths";
 import type { User } from "../types";
 import HeroAnimation from "../components/landing/HeroAnimation";
@@ -114,7 +115,7 @@ export default function Landing({ user, dark, onToggleTheme }: Props) {
     "rounded-xl border border-line bg-surface px-6 py-3 font-medium transition-colors hover:bg-hover active:bg-primary-soft";
 
   const dashboard = user ? panelPath(user.role) : "/login";
-  const showSellerCta = !user || user.role === "seller";
+  const showSellerCta = !user || can(user, "auctions.create");
 
   return (
     <div className="min-h-screen">

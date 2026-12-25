@@ -6,6 +6,7 @@ import TicketChat from "./TicketChat";
 import { addTicketMessage, getTicket, setTicketStatus } from "../api/tickets";
 import { ApiError } from "../api/client";
 import type { AppContext, Role, TicketDetail } from "../types";
+import { makeUser } from "../test/fixtures";
 
 vi.mock("../api/tickets", () => ({
   getTicket: vi.fn(),
@@ -45,13 +46,10 @@ const ticket = (overrides: Partial<TicketDetail> = {}): TicketDetail => ({
 
 const renderChat = (role: Role) => {
   const context = {
-    user: {
-      name: role === "support" ? "پشتیبان نمونه" : "علی رضایی",
-      email: "x@example.com",
-      role,
-    },
+    user: makeUser(role),
     notify: vi.fn(),
   } as unknown as AppContext;
+
   render(
     <MemoryRouter initialEntries={["/support/7"]}>
       <Routes>

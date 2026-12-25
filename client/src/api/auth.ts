@@ -6,6 +6,8 @@ interface ServerUser {
   name: string;
   email: string;
   role: Role;
+  roles: Role[];
+  permissions: string[];
 }
 
 export interface RegisterInput {
@@ -19,6 +21,8 @@ const toUser = (user: ServerUser): User => ({
   name: user.name,
   email: user.email,
   role: user.role,
+  roles: user.roles,
+  permissions: user.permissions,
 });
 
 export const fetchMe = async (): Promise<User | null> => {

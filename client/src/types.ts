@@ -1,9 +1,12 @@
-export type Role = "buyer" | "seller" | "admin" | "support";
+// نقش‌ها داده‌اند (جدول roles)؛ کلید نقش یک رشته‌ی دلخواه است
+export type Role = string;
 
 export interface User {
   name: string;
   email: string;
-  role: Role;
+  role: Role; // نقش اصلی؛ فقط برای نمایش و پنل پیش‌فرض
+  roles: Role[];
+  permissions: string[];
 }
 
 export type AuctionStatus = "pending_review" | "rejected" | "running";
@@ -231,6 +234,7 @@ export interface AdminUser {
   name: string;
   email: string;
   role: Role;
+  roles: UserRoleChip[];
   status: "active" | "suspended";
   createdAt: string;
 }
@@ -262,4 +266,28 @@ export interface AdminCategory {
   position: number;
   childCount: number;
   auctionCount: number;
+}
+
+export interface PermissionInfo {
+  key: string;
+  group: string;
+  description: string;
+}
+
+export interface RoleInfo {
+  id: number;
+  key: Role;
+  name: string;
+  description: string;
+  isSystem: boolean;
+  isActive: boolean;
+  permissions: string[];
+  userCount: number;
+}
+
+export interface UserRoleChip {
+  id: number;
+  key: Role;
+  name: string;
+  active: boolean;
 }

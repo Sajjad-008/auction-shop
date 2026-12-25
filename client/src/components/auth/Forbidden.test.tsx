@@ -6,29 +6,29 @@ import { roleLabels } from "../../utils/paths";
 import type { Role } from "../../types";
 
 const renderPage = (
-  requiredRole: Role | Role[],
   currentRole: Role,
+  requiredRole?: Role | Role[],
   path = "/",
 ) =>
   render(
     <MemoryRouter initialEntries={[path]}>
-      <Forbidden requiredRole={requiredRole} currentRole={currentRole} />
+      <Forbidden currentRole={currentRole} requiredRole={requiredRole} />
     </MemoryRouter>,
   );
 
 describe("Forbidden", () => {
   it("has exactly one main heading", () => {
-    renderPage("admin", "buyer");
+    renderPage("buyer", "admin");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("names the required account type", () => {
-    renderPage("admin", "buyer");
+    renderPage("buyer", "admin");
     expect(screen.getByText(new RegExp(roleLabels.admin))).toBeInTheDocument();
   });
 
   it("names every role when several are allowed", () => {
-    renderPage(["buyer", "seller"], "admin");
+    renderPage("admin", ["buyer", "seller"]);
     expect(
       screen.getByText(
         new RegExp(`${roleLabels.buyer} یا ${roleLabels.seller}`),
@@ -36,8 +36,15 @@ describe("Forbidden", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a general message when no required role is provided", () => {
+    renderPage("buyer");
+    expect(
+      screen.getByText(/مجوز دسترسی به این بخش را ندارد/),
+    ).toBeInTheDocument();
+  });
+
   it("links a buyer back to the auction list", () => {
-    renderPage("seller", "buyer");
+    renderPage("buyer", "seller");
     expect(screen.getByRole("link", { name: /پنل کاربری/ })).toHaveAttribute(
       "href",
       "/auctions",
@@ -45,7 +52,7 @@ describe("Forbidden", () => {
   });
 
   it("links a seller back to the seller panel", () => {
-    renderPage("admin", "seller");
+    renderPage("seller", "admin");
     expect(screen.getByRole("link", { name: /پنل کاربری/ })).toHaveAttribute(
       "href",
       "/seller",
@@ -53,7 +60,7 @@ describe("Forbidden", () => {
   });
 
   it("lets the user report an access problem to support", () => {
-    renderPage("admin", "buyer");
+    renderPage("buyer", "admin");
     expect(screen.getByRole("link", { name: /مشکل دسترسی/ })).toHaveAttribute(
       "href",
       "/support/new",
@@ -61,12 +68,12 @@ describe("Forbidden", () => {
   });
 
   it("does not show the requested address", () => {
-    renderPage("admin", "buyer", "/admin/secret-page");
+    renderPage("buyer", "admin", "/admin/secret-page");
     expect(screen.queryByText(/secret-page/)).not.toBeInTheDocument();
   });
 
   it("hides the back button when there is no history", () => {
-    renderPage("admin", "buyer");
+    renderPage("buyer", "admin");
     expect(
       screen.queryByRole("button", { name: /صفحه‌ی قبل/ }),
     ).not.toBeInTheDocument();
@@ -74,7 +81,7 @@ describe("Forbidden", () => {
 
   it("shows the back button when there is history", () => {
     vi.spyOn(window.history, "length", "get").mockReturnValue(3);
-    renderPage("admin", "buyer");
+    renderPage("buyer", "admin");
     expect(screen.getByRole("button", { name: /قبل/ })).toBeInTheDocument();
   });
 });

@@ -5,8 +5,8 @@ import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import BidForm from "./BidForm";
 import { placeBid } from "../../api/auctions";
 import { ApiError } from "../../api/client";
-import { makeAuction } from "../../test/fixtures";
-import type { AppContext, AuctionDetail, Role, User } from "../../types";
+import { makeAuction, makeUser } from "../../test/fixtures";
+import type { AppContext, AuctionDetail, User } from "../../types";
 
 vi.mock("../../api/auctions", () => ({ placeBid: vi.fn() }));
 
@@ -31,12 +31,6 @@ const detail = (overrides: Partial<AuctionDetail> = {}): AuctionDetail => ({
   imageStatuses: [],
   editedAt: null,
   ...overrides,
-});
-
-const userWith = (role: Role): User => ({
-  name: "کاربر",
-  email: `${role}@example.com`,
-  role,
 });
 
 const receipt = {
@@ -92,16 +86,18 @@ describe("BidForm for other visitors", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
-  it("explains that only buyers can bid", () => {
-    renderForm(userWith("seller"));
+  it("explains that accounts without bidding permission cannot bid", () => {
+    renderForm(makeUser("seller"));
 
-    expect(screen.getByText(/تنها حساب خریدار/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/تنها حساب دارای مجوز ثبت پیشنهاد/),
+    ).toBeInTheDocument();
 
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("disables the form for an ended auction", () => {
-    renderForm(userWith("buyer"), detail({ endAt: anHourAgo() }));
+    renderForm(makeUser("buyer"), detail({ endAt: anHourAgo() }));
 
     expect(
       screen.getByRole("button", { name: /مزایده پایان یافته/ }),
@@ -112,7 +108,7 @@ describe("BidForm for other visitors", () => {
 describe("BidForm for a buyer", () => {
   it("places a bid after confirmation and asks the page to refresh", async () => {
     vi.mocked(placeBid).mockResolvedValue(receipt);
-    const { onPlaced } = renderForm(userWith("buyer"));
+    const { onPlaced } = renderForm(makeUser("buyer"));
 
     const user = await typeAmount("1000000");
 
@@ -139,7 +135,7 @@ describe("BidForm for a buyer", () => {
       ),
     );
 
-    renderForm(userWith("buyer"));
+    renderForm(makeUser("buyer"));
 
     const user = await typeAmount("1000000");
 
@@ -153,7 +149,7 @@ describe("BidForm for a buyer", () => {
   });
 
   it("does not call the server for an amount below the minimum", async () => {
-    renderForm(userWith("buyer"));
+    renderForm(makeUser("buyer"));
 
     const user = await typeAmount("500000");
 
@@ -176,7 +172,7 @@ describe("BidForm for a buyer", () => {
       ),
     );
 
-    const { onPlaced } = renderForm(userWith("buyer"));
+    const { onPlaced } = renderForm(makeUser("buyer"));
 
     const user = await typeAmount("1000000");
 
@@ -201,7 +197,7 @@ describe("BidForm for a buyer", () => {
       )
       .mockResolvedValueOnce(receipt);
 
-    renderForm(userWith("buyer"));
+    renderForm(makeUser("buyer"));
 
     const user = await typeAmount("1000000");
 

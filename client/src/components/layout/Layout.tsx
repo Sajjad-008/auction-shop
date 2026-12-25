@@ -38,6 +38,11 @@ export default function Layout({
   else if (pathname === "/seller/auctions") title = "مزایده‌های من";
   else if (pathname === "/seller/new") title = "ساخت مزایده‌ی جدید";
   else if (pathname === "/seller/orders") title = "سفارش‌ها";
+  else if (pathname === "/me") title = "داشبورد من";
+  else if (pathname === "/admin") title = "داشبورد مدیریت";
+  else if (pathname === "/admin/review") title = "بررسی مزایده‌ها";
+  else if (pathname === "/admin/roles") title = "نقش‌ها و دسترسی‌ها";
+  else if (pathname === "/admin/orders") title = "همه‌ی سفارش‌ها";
   else if (pathname === "/admin/categories") title = "مدیریت دسته‌بندی‌ها";
   else if (pathname === "/admin/penalties") title = "جریمه‌ها و حساب‌ها";
   else if (pathname === "/admin/users") title = "مدیریت کاربران";
